@@ -1,0 +1,116 @@
+version: 2
+
+models:
+  - name: stg_funcionarios
+    description: "Cadastro de funcionários tipado e limpo. Grão: 1 linha por funcionário."
+    columns:
+      - name: id_funcionario
+        description: "UUID — chave primária."
+        data_tests:
+          - not_null
+          - unique
+      - name: nome
+        data_tests:
+          - not_null
+      - name: departamento
+        description: "Um dos 10 departamentos do hospital."
+        data_tests:
+          - not_null
+          - accepted_values:
+              values:
+                - Administrativo
+                - Assistencial
+                - Enfermagem
+                - Engenharia_Clinica
+                - Faturamento
+                - Hotelaria
+                - Manutencao
+                - Suprimentos
+                - TI
+                - Tecnico_Apoio
+      - name: nivel
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['topo', 'meio', 'base']
+      - name: situacao
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['ativo', 'afastado', 'desligado']
+      - name: salario
+        data_tests:
+          - not_null
+      - name: data_admissao
+        data_tests:
+          - not_null
+      - name: id_gestor
+        description: "FK para outro funcionário. NULL apenas para nível topo."
+        data_tests:
+          - relationships:
+              to: ref('stg_funcionarios')
+              field: id_funcionario
+
+  - name: stg_ponto
+    description: "Batidas de ponto tipadas, com observação decomposta em flags. Grão: 1 linha por batida."
+    columns:
+      - name: id_batida
+        description: "UUID — chave primária."
+        data_tests:
+          - not_null
+          - unique
+      - name: id_funcionario
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_funcionarios')
+              field: id_funcionario
+      - name: ritmo
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['admin_8h', 'diurno_2t', 'rev_24x7', 'rev_12x36']
+      - name: tipo_batida
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['entrada', 'saida', 'saida_almoco', 'volta_almoco']
+      - name: turno
+        data_tests:
+          - not_null
+          - accepted_values:
+              values:
+                - administrativo
+                - manha
+                - tarde
+                - noite
+                - diurno
+                - noturno
+      - name: momento
+        description: "Timestamp completo da batida (pode cair em dia diferente de data_referencia em turno noite)."
+        data_tests:
+          - not_null
+      - name: atraso_minutos
+        description: "Quantidade de minutos de atraso, extraído de observacao. NULL quando sem atraso."
+
+  - name: stg_ausencias
+    description: "Ausências tipadas. Grão: 1 linha por funcionário/dia ausente."
+    columns:
+      - name: id_ausencia
+        data_tests:
+          - not_null
+          - unique
+      - name: id_funcionario
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_funcionarios')
+              field: id_funcionario
+      - name: tipo
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['falta', 'atestado', 'ferias']
+      - name: data
+        data_tests:
+          - not_null

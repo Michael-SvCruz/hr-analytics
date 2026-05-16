@@ -1,0 +1,245 @@
+# Sources = camada Bronze.
+# DuckDB lê CSVs diretamente via `external_location` (não materializa).
+# Cada source aqui é referenciada nos models como {{ source('raw', '<tabela>') }}.
+#
+# Tests no Bronze são propositalmente conservadores:
+# - PKs: not_null + unique (catastrófico se violado)
+# - FKs: not_null + relationships (integridade entre as 3 fontes)
+# - Enums estáveis: accepted_values (capturam corrupção logo na entrada)
+# Não testamos formato (CPF, email) nem valores derivados aqui — isso é trabalho da Silver.
+
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      CSVs gerados pelos scripts em `scripts/gerar_*.py`. Camada Bronze do projeto.
+      Tabelas lidas on-the-fly via DuckDB `external_location` — não são materializadas no banco.
+    tables:
+
+      # ---------------------------------------------------------------------
+      # Funcionários
+      # ---------------------------------------------------------------------
+      - name: funcionarios
+        description: "Cadastro de funcionários. Grão: 1 linha por funcionário (644 linhas)."
+        meta:
+          external_location: "../../data/generated/funcionarios.csv"
+        columns:
+          - name: id_funcionario
+            description: "UUID — chave primária."
+            data_tests:
+              - not_null
+              - unique
+
+          - name: nome
+            description: "Primeiro nome do funcionário (via Faker pt_BR)."
+            data_tests:
+              - not_null
+
+          - name: sobrenome
+            description: "Sobrenome (via Faker pt_BR)."
+            data_tests:
+              - not_null
+
+          - name: email_corporativo
+            description: "Email padrão `{nome}.{sobrenome}@hospital.exemplo.br`. Único por funcionário."
+            data_tests:
+              - not_null
+              - unique
+
+          - name: cpf
+            description: "CPF gerado aleatoriamente (não validado — sintético). Formato `XXX.XXX.XXX-XX`."
+
+          - name: departamento
+            description: "Um dos 10 departamentos do hospital."
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values:
+                    - Administrativo
+                    - Assistencial
+                    - Enfermagem
+                    - Engenharia_Clinica
+                    - Faturamento
+                    - Hotelaria
+                    - Manutencao
+                    - Suprimentos
+                    - TI
+                    - Tecnico_Apoio
+
+          - name: cargo
+            description: "Cargo específico dentro do departamento (ex: 'Enfermeiro Sr', 'Técnico de Farmácia')."
+            data_tests:
+              - not_null
+
+          - name: nivel
+            description: "Nível hierárquico — define se vira gestor ou base."
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values: ['topo', 'meio', 'base']
+
+          - name: salario
+            description: "Salário bruto mensal em BRL. Vem como string no CSV (whitespace) — tipado na Silver."
+            data_tests:
+              - not_null
+
+          - name: data_admissao
+            description: "Data de admissão (entre 2020-01-01 e 2025-12-31, conforme cohorts)."
+            data_tests:
+              - not_null
+
+          - name: situacao
+            description: "Status atual do funcionário."
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values: ['ativo', 'afastado', 'desligado']
+
+          - name: data_desligamento
+            description: "Data de desligamento. String vazia para ativos/afastados (tipado para NULL na Silver)."
+
+          - name: id_gestor
+            description: >
+              FK auto-referencial — id_funcionario do gestor direto.
+              NULL apenas para nível topo. Tecnico_Apoio herda gestão da Enfermagem.
+
+          - name: cidade
+            description: "Cidade fixa = 'São Paulo' (empresa fictícia)."
+            data_tests:
+              - not_null
+
+          - name: uf
+            description: "UF fixa = 'SP'."
+            data_tests:
+              - not_null
+
+          - name: bairro
+            description: "Bairro residencial (via Faker pt_BR)."
+
+          - name: rua
+            description: "Rua residencial (via Faker pt_BR)."
+
+      # ---------------------------------------------------------------------
+      # Registros de ponto
+      # ---------------------------------------------------------------------
+      - name: registros_ponto
+        description: >
+          Batidas de ponto entre 2025-11-01 e 2026-04-30 (139.257 linhas).
+          Cobertura: 494 funcionários elegíveis (ativos com admissão ≤ início do período).
+          Estrutura denormalizada: cada batida carrega departamento/cargo/ritmo do funcionário.
+        meta:
+          external_location: "../../data/generated/registros_ponto.csv"
+        columns:
+          - name: id_batida
+            description: "UUID — chave primária."
+            data_tests:
+              - not_null
+              - unique
+
+          - name: id_funcionario
+            description: "FK para funcionarios.id_funcionario."
+            data_tests:
+              - not_null
+              - relationships:
+                  to: source('raw', 'funcionarios')
+                  field: id_funcionario
+
+          - name: departamento
+            description: "Departamento do funcionário no momento da batida (denormalizado)."
+            data_tests:
+              - not_null
+
+          - name: cargo
+            description: "Cargo do funcionário (denormalizado)."
+            data_tests:
+              - not_null
+
+          - name: ritmo
+            description: >
+              Ritmo de jornada do funcionário:
+              `admin_8h` (8h seg-sex), `diurno_2t` (2 turnos diurnos),
+              `rev_24x7` (3 turnos 24x7), `rev_12x36` (escala 1 on / 1 off).
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values: ['admin_8h', 'diurno_2t', 'rev_24x7', 'rev_12x36']
+
+          - name: data_referencia
+            description: >
+              Dia ao qual a jornada pertence. Pode diferir do dia do `timestamp`
+              em batidas de saída de turno noturno (entrada num dia, saída no próximo).
+            data_tests:
+              - not_null
+
+          - name: timestamp
+            description: "Momento real da batida (data + hora)."
+            data_tests:
+              - not_null
+
+          - name: tipo_batida
+            description: "Qual batida do dia: entrada, saída, ou batidas de almoço (administrativo)."
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values: ['entrada', 'saida', 'saida_almoco', 'volta_almoco']
+
+          - name: turno
+            description: "Turno trabalhado no dia."
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values:
+                    - administrativo
+                    - manha
+                    - tarde
+                    - noite
+                    - diurno
+                    - noturno
+
+          - name: observacao
+            description: >
+              Ruído sintético injetado: vazio, `atraso_Nmin`, `plantao_extra`,
+              `interjornada_curta`, ou combinações separadas por `;`.
+              Decomposto em flags na Silver.
+
+      # ---------------------------------------------------------------------
+      # Ausências
+      # ---------------------------------------------------------------------
+      - name: ausencias
+        description: >
+          Ausências por funcionário/dia (5.193 linhas) no período 2025-11-01 → 2026-04-30.
+          Grão: 1 linha por funcionário/dia ausente. Cada dia de férias = 1 linha.
+        meta:
+          external_location: "../../data/generated/ausencias.csv"
+        columns:
+          - name: id_ausencia
+            description: "UUID — chave primária."
+            data_tests:
+              - not_null
+              - unique
+
+          - name: id_funcionario
+            description: "FK para funcionarios.id_funcionario."
+            data_tests:
+              - not_null
+              - relationships:
+                  to: source('raw', 'funcionarios')
+                  field: id_funcionario
+
+          - name: departamento
+            description: "Departamento do funcionário (denormalizado)."
+            data_tests:
+              - not_null
+
+          - name: data
+            description: "Dia da ausência."
+            data_tests:
+              - not_null
+
+          - name: tipo
+            description: "Tipo de ausência."
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values: ['falta', 'atestado', 'ferias']

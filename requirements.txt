@@ -1,0 +1,7 @@
+# Dependências pinadas para reprodutibilidade.
+# Reinstalar: pip install -r requirements.txt
+# Atualizar versões: pip install --upgrade <pacote> && pip freeze | grep <pacote>
+
+faker==40.15.0
+duckdb==1.5.2
+dbt-duckdb==1.10.1

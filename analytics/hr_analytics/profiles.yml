@@ -1,0 +1,13 @@
+# Profile local — usado via --profiles-dir . ou variável DBT_PROFILES_DIR
+# Mantemos no repo (não em ~/.dbt/) para o projeto ser portável e versionável.
+hr_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      # Caminho do banco DuckDB — relativo ao diretório do projeto dbt.
+      # Quando rodarmos `dbt run`, este arquivo será criado/atualizado.
+      path: '../hr.duckdb'
+      # Schema padrão para models sem +schema explícito
+      schema: main
+      threads: 4

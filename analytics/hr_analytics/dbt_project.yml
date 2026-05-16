@@ -1,0 +1,27 @@
+name: 'hr_analytics'
+version: '1.0.0'
+
+profile: 'hr_analytics'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# Materialização por camada (Medallion):
+# - staging (Silver): views — sempre fresco, sem persistir, leve de iterar
+# - marts (Gold):     tables — queries finais precisam ser rápidas
+models:
+  hr_analytics:
+    staging:
+      +materialized: view
+      +schema: silver
+    marts:
+      +materialized: table
+      +schema: gold

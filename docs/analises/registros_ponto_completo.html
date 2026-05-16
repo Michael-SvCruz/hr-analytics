@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Análise Completa — Registros de Ponto / Todos Departamentos</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --good: #34d399;
+    --warn: #fbbf24;
+    --bad:  #f87171;
+    --purple: #a78bfa;
+    --orange: #fb923c;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    line-height: 1.5;
+  }
+  .container { max-width: 1400px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 28px; font-weight: 700; }
+  h2.section { font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em;
+               color: var(--muted); margin: 32px 0 12px; padding-bottom: 8px;
+               border-bottom: 1px solid var(--border); }
+  .subtitle { color: var(--muted); margin-bottom: 16px; font-size: 14px; }
+  .kpis {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px;
+    margin-bottom: 8px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+  }
+  .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .kpi .value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+  .card .hint { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  .card.wide { grid-column: 1 / -1; }
+  canvas { max-height: 320px; }
+  canvas.tall { max-height: 380px; }
+  .ruidos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .ruido {
+    background: var(--panel-2); border-radius: 8px; padding: 14px; text-align: center;
+  }
+  .ruido .v { font-size: 22px; font-weight: 700; }
+  .ruido .k { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .footer { margin-top: 32px; color: var(--muted); font-size: 12px; text-align: center; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    background: var(--panel-2); font-size: 11px; color: var(--muted); margin-left: 8px;
+  }
+  .insight {
+    background: rgba(56,189,248,0.08); border-left: 3px solid var(--accent);
+    padding: 12px 14px; border-radius: 6px; margin-top: 12px;
+    font-size: 13px; color: var(--text);
+  }
+  .insight strong { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>Análise Completa — Registros de Ponto <span class="badge">Todos Departamentos</span></h1>
+  <div class="subtitle">Período: 2025-11-01 a 2026-04-30 · 182 dias · 10 departamentos · 4 ritmos de jornada</div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Funcionários</div><div class="value">494</div></div>
+    <div class="kpi"><div class="label">Batidas</div><div class="value">139.257</div></div>
+    <div class="kpi"><div class="label">Ausências</div><div class="value">5.193</div></div>
+    <div class="kpi"><div class="label">Atrasos</div><div class="value" style="color:var(--warn)">5.505</div></div>
+    <div class="kpi"><div class="label">Dias férias</div><div class="value" style="color:var(--accent)">3.504</div></div>
+  </div>
+
+  <h2 class="section">Composição da força de trabalho</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Funcionários por ritmo de jornada</h3>
+      <div class="hint">Distribuição dos 494 elegíveis entre os 4 ritmos definidos.</div>
+      <canvas id="cFuncRitmo"></canvas>
+      <div class="insight">
+        <strong>12x36 lidera</strong> com 199 funcionários (40%) — Enfermagem + Téc de Enfermagem. Admin 8h fica em 122 (25%) com toda a gestão de qualquer departamento.
+      </div>
+    </div>
+    <div class="card">
+      <h3>Funcionários por departamento</h3>
+      <div class="hint">Tec_Apoio e Enfermagem dominam por volume.</div>
+      <canvas id="cFuncDep"></canvas>
+    </div>
+  </div>
+
+  <h2 class="section">Volume de batidas</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Batidas por ritmo</h3>
+      <div class="hint">admin_8h domina por ter 4 batidas/dia (vs. 2 dos demais).</div>
+      <canvas id="cBatRitmo"></canvas>
+    </div>
+    <div class="card">
+      <h3>Batidas por turno</h3>
+      <div class="hint">Note a regra "noturno = 50% dos outros" em 24x7 (manhã/tarde ~20k, noite ~7.7k) e em 12x36 (diurno 22k, noturno 11k).</div>
+      <canvas id="cTurno"></canvas>
+    </div>
+    <div class="card wide">
+      <h3>Batidas por departamento</h3>
+      <canvas id="cBatDep" class="tall"></canvas>
+    </div>
+  </div>
+
+  <h2 class="section">Carga horária e produtividade</h2>
+  <div class="grid">
+    <div class="card wide">
+      <h3>Média de horas trabalhadas por mês — por ritmo</h3>
+      <div class="hint">Horas calculadas como (saída − entrada), descontando 1h de almoço em admin_8h.</div>
+      <canvas id="cHoras"></canvas>
+      <div class="insight">
+        <strong>diurno_2t (Hotelaria) lidera com 189h/mês</strong> — trabalha todos os dias com FDS reduzido a 70%. <strong>admin_8h fica em 159h/mês</strong> (referência CLT: 220h/mês), abaixo porque não conta tempo durante o almoço. <strong>12x36 em 167h/mês</strong> é coerente com a escala 1 on / 1 off.
+      </div>
+    </div>
+  </div>
+
+  <h2 class="section">Atrasos e absenteísmo</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>% de atraso na entrada — por departamento</h3>
+      <div class="hint">Atrasos sorteados aleatoriamente em ~10% das batidas; valida que o ruído está uniforme.</div>
+      <canvas id="cAtraso"></canvas>
+      <div class="insight">
+        Variação de <strong>9.7% a 11.3%</strong> entre departamentos — sem viés direcional, exatamente o que esperamos de ruído uniforme com seed fixa.
+      </div>
+    </div>
+    <div class="card">
+      <h3>Absenteísmo total — por departamento</h3>
+      <div class="hint">(faltas + atestados + férias) / (funcionários × dias).</div>
+      <canvas id="cAbsent"></canvas>
+      <div class="insight">
+        <strong>Assistencial lidera (7.2%)</strong>, seguido por Engenharia Clínica (6.9%) e Enfermagem (6.3%). Diferença reflete principalmente <strong>distribuição estocástica das férias</strong>, não regra estrutural.
+      </div>
+    </div>
+  </div>
+
+  <h2 class="section">Ausências ao longo do tempo</h2>
+  <div class="grid">
+    <div class="card wide">
+      <h3>Ausências por mês — empilhadas por tipo</h3>
+      <div class="hint">Férias dominam em volume (30 dias/funcionário); faltas e atestados aparecem em proporção menor.</div>
+      <canvas id="cAusMes" class="tall"></canvas>
+    </div>
+  </div>
+
+  <h2 class="section">Padrões temporais</h2>
+  <div class="grid">
+    <div class="card wide">
+      <h3>Horário de entrada por ritmo</h3>
+      <div class="hint">Bins de 15 min. Cada ritmo tem seu(s) pico(s) característicos — note os 2 picos no 24x7 (manhã 06h + tarde 14h + noite 22h), os 2 picos no 12x36 (07h + 19h), pico único no admin (08h) e 2 picos no diurno (06h + 14h).</div>
+      <canvas id="cHist" class="tall"></canvas>
+    </div>
+  </div>
+
+  <h2 class="section">Ruídos injetados (qualidade do dataset)</h2>
+  <div class="card">
+    <div class="ruidos">
+      <div class="ruido"><div class="v" style="color:var(--warn)">5.505</div><div class="k">atrasos (5-15 min)</div></div>
+      <div class="ruido"><div class="v" style="color:var(--bad)">413</div><div class="k">interjornadas curtas (5-9h)</div></div>
+      <div class="ruido"><div class="v" style="color:var(--accent)">333</div><div class="k">plantões prolongados (8-13d)</div></div>
+      <div class="ruido"><div class="v" style="color:var(--muted)">271</div><div class="k">esquecimentos de batida</div></div>
+    </div>
+    <div class="insight">
+      Os ruídos estão dentro do esperado pelas probabilidades configuradas:
+      atraso ~4% das batidas de entrada (config: 10% × 50% das batidas são entrada),
+      esquecimento ~0.5% dos dias trabalhados, plantão prolongado e interjornada curta em níveis baixos (3% e 2% das oportunidades).
+    </div>
+  </div>
+
+  <div class="footer">
+    Gerado a partir de <code>registros_ponto.csv</code> (139k linhas) + <code>ausencias.csv</code> (5.2k linhas) + <code>funcionarios.csv</code> (644 linhas).<br>
+    Stack: Chart.js 4 (CDN) · página auto-contida · dados embutidos.
+  </div>
+</div>
+
+<script>
+Chart.defaults.color = '#cbd5e1';
+Chart.defaults.borderColor = '#334155';
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+
+const C = {
+  admin: '#38bdf8', diurno2: '#fb923c',
+  rev24: '#a78bfa', rev12: '#34d399',
+  manha: '#fbbf24', tarde: '#fb923c', noite: '#7c3aed',
+  diurno: '#34d399', noturno: '#0ea5e9',
+  warn: '#fbbf24', bad: '#f87171', good: '#34d399', accent: '#38bdf8',
+};
+
+// 1) Funcionários por ritmo
+new Chart(document.getElementById('cFuncRitmo'), {
+  type: 'doughnut',
+  data: {
+    labels: ['admin_8h','rev_24x7','rev_12x36','diurno_2t'],
+    datasets: [{
+      data: [122, 146, 199, 27],
+      backgroundColor: [C.admin, C.rev24, C.rev12, C.diurno2],
+      borderWidth: 0,
+    }]
+  },
+  options: { plugins: { legend: { position: 'bottom' } } }
+});
+
+// 2) Funcionários por depto
+const funcDep = [
+  ['Administrativo',54],['Assistencial',54],['Enfermagem',111],['Engenharia_Clinica',19],
+  ['Faturamento',29],['Hotelaria',31],['Manutencao',14],['Suprimentos',31],['TI',18],['Tecnico_Apoio',133],
+].sort((a,b)=>b[1]-a[1]);
+new Chart(document.getElementById('cFuncDep'), {
+  type: 'bar',
+  data: {
+    labels: funcDep.map(x=>x[0]),
+    datasets: [{ label:'Funcionários', data: funcDep.map(x=>x[1]),
+                 backgroundColor: C.accent, borderRadius:4 }]
+  },
+  options: { indexAxis:'y', plugins:{ legend:{display:false} }, scales:{ x:{beginAtZero:true} } }
+});
+
+// 3) Batidas por ritmo
+new Chart(document.getElementById('cBatRitmo'), {
+  type: 'doughnut',
+  data: {
+    labels: ['admin_8h','rev_24x7','rev_12x36','diurno_2t'],
+    datasets: [{
+      data: [58431, 39770, 33364, 7692],
+      backgroundColor: [C.admin, C.rev24, C.rev12, C.diurno2],
+      borderWidth: 0,
+    }]
+  },
+  options: { plugins: { legend: { position: 'bottom' } } }
+});
+
+// 4) Batidas por turno
+new Chart(document.getElementById('cTurno'), {
+  type: 'bar',
+  data: {
+    labels: ['administrativo','manha','tarde','noite','diurno','noturno'],
+    datasets: [{
+      label:'Batidas',
+      data: [58431, 20643, 19109, 7710, 22252, 11112],
+      backgroundColor: [C.admin, C.manha, C.tarde, C.noite, C.diurno, C.noturno],
+      borderRadius: 4,
+    }]
+  },
+  options: { plugins:{ legend:{display:false} }, scales:{ y:{beginAtZero:true} } }
+});
+
+// 5) Batidas por depto
+const batDep = [
+  ['Administrativo',25982],['Assistencial',15413],['Enfermagem',20808],['Engenharia_Clinica',5824],
+  ['Faturamento',13821],['Hotelaria',9600],['Manutencao',4098],['Suprimentos',8779],['TI',8633],['Tecnico_Apoio',26299],
+].sort((a,b)=>b[1]-a[1]);
+new Chart(document.getElementById('cBatDep'), {
+  type: 'bar',
+  data: {
+    labels: batDep.map(x=>x[0]),
+    datasets: [{ label:'Batidas', data: batDep.map(x=>x[1]),
+                 backgroundColor: C.accent, borderRadius:4 }]
+  },
+  options: { plugins:{ legend:{display:false} }, scales:{ y:{beginAtZero:true} } }
+});
+
+// 6) Horas/mês por ritmo
+new Chart(document.getElementById('cHoras'), {
+  type: 'bar',
+  data: {
+    labels: ['admin_8h','rev_12x36','rev_24x7','diurno_2t'],
+    datasets: [{
+      label:'Horas/mês',
+      data: [159.3, 167.0, 180.8, 189.2],
+      backgroundColor: [C.admin, C.rev12, C.rev24, C.diurno2],
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    plugins:{ legend:{display:false} },
+    scales:{ y:{beginAtZero:true, title:{display:true,text:'horas / mês'}} }
+  }
+});
+
+// 7) % atraso por depto
+const atraso = [
+  {dep:'TI',pct:11.3},{dep:'Engenharia_Clinica',pct:10.6},{dep:'Administrativo',pct:10.3},
+  {dep:'Hotelaria',pct:10.3},{dep:'Suprimentos',pct:10.3},{dep:'Manutencao',pct:10.0},
+  {dep:'Faturamento',pct:9.9},{dep:'Tecnico_Apoio',pct:9.8},{dep:'Enfermagem',pct:9.7},{dep:'Assistencial',pct:9.7},
+];
+new Chart(document.getElementById('cAtraso'), {
+  type: 'bar',
+  data: {
+    labels: atraso.map(x=>x.dep),
+    datasets: [{ label:'% atraso', data: atraso.map(x=>x.pct),
+                 backgroundColor: C.warn, borderRadius:4 }]
+  },
+  options: {
+    indexAxis:'y',
+    plugins:{ legend:{display:false} },
+    scales:{ x:{beginAtZero:true, max:13, title:{display:true,text:'% das entradas'}} }
+  }
+});
+
+// 8) Absenteísmo por depto
+const absent = [
+  {dep:'Assistencial',pct:7.22},{dep:'Engenharia_Clinica',pct:6.88},{dep:'Enfermagem',pct:6.32},
+  {dep:'Suprimentos',pct:5.53},{dep:'Tecnico_Apoio',pct:5.47},{dep:'Faturamento',pct:5.32},
+  {dep:'Hotelaria',pct:5.26},{dep:'Manutencao',pct:4.98},{dep:'TI',pct:4.91},{dep:'Administrativo',pct:4.73},
+];
+new Chart(document.getElementById('cAbsent'), {
+  type: 'bar',
+  data: {
+    labels: absent.map(x=>x.dep),
+    datasets: [{ label:'% absenteísmo', data: absent.map(x=>x.pct),
+                 backgroundColor: C.bad, borderRadius:4 }]
+  },
+  options: {
+    indexAxis:'y',
+    plugins:{ legend:{display:false} },
+    scales:{ x:{beginAtZero:true, title:{display:true,text:'% dos dias-funcionário'}} }
+  }
+});
+
+// 9) Ausências por mês empilhadas
+new Chart(document.getElementById('cAusMes'), {
+  type: 'bar',
+  data: {
+    labels: ['Nov/25','Dez/25','Jan/26','Fev/26','Mar/26','Abr/26'],
+    datasets: [
+      { label:'Férias',    data:[515,635,643,522,635,554], backgroundColor: C.accent, borderRadius:3, stack:'a' },
+      { label:'Faltas',    data:[166,179,174,189,204,214], backgroundColor: C.bad,    borderRadius:3, stack:'a' },
+      { label:'Atestados', data:[101, 85,100, 89, 91, 97], backgroundColor: C.warn,   borderRadius:3, stack:'a' },
+    ]
+  },
+  options: {
+    plugins:{ legend:{position:'bottom'} },
+    scales:{ x:{stacked:true}, y:{stacked:true, beginAtZero:true} }
+  }
+});
+
+// 10) Histograma de entrada por ritmo
+function minToLabel(m){ const h=Math.floor(m/60).toString().padStart(2,'0'); const mm=(m%60).toString().padStart(2,'0'); return `${h}:${mm}`; }
+const hist = {
+  admin_8h:  [[465,5178],[480,9247],[495,199]],
+  rev_24x7:  [[345,2957],[360,5239],[375,88],[825,2773],[840,4896],[855,80],[1305,1379],[1320,2440],[1335,36]],
+  rev_12x36: [[405,4000],[420,7035],[435,98],[1125,1968],[1140,3517],[1155,72]],
+  diurno_2t: [[345,712],[360,1302],[375,21],[825,671],[840,1122],[855,17]],
+};
+const allBins = [...new Set(Object.values(hist).flat().map(([m])=>m))].sort((a,b)=>a-b);
+const cores = { admin_8h: C.admin, rev_24x7: C.rev24, rev_12x36: C.rev12, diurno_2t: C.diurno2 };
+const datasets = Object.keys(hist).map(r => ({
+  label: r,
+  data: allBins.map(b => { const f = hist[r].find(([m])=>m===b); return f ? f[1] : 0; }),
+  backgroundColor: cores[r],
+  borderRadius: 2,
+}));
+new Chart(document.getElementById('cHist'), {
+  type: 'bar',
+  data: { labels: allBins.map(minToLabel), datasets },
+  options: {
+    plugins:{ legend:{position:'bottom'} },
+    scales:{ y:{beginAtZero:true, title:{display:true,text:'qtd entradas'}}, x:{title:{display:true,text:'horário (15min bins)'}} }
+  }
+});
+</script>
+</body>
+</html>

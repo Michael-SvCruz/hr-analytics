@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Análise Piloto — Registros de Ponto / Eng. Clínica</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --good: #34d399;
+    --warn: #fbbf24;
+    --bad:  #f87171;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    line-height: 1.5;
+  }
+  .container { max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 28px; font-weight: 700; }
+  .subtitle { color: var(--muted); margin-bottom: 24px; font-size: 14px; }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .kpi .value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .card h2 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+  .card .hint { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  .card.wide { grid-column: 1 / -1; }
+  canvas { max-height: 320px; }
+  .ruidos {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+  }
+  .ruido {
+    background: var(--panel-2);
+    border-radius: 8px;
+    padding: 14px;
+    text-align: center;
+  }
+  .ruido .v { font-size: 22px; font-weight: 700; }
+  .ruido .k { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .footer {
+    margin-top: 24px; color: var(--muted); font-size: 12px; text-align: center;
+  }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    background: var(--panel-2); font-size: 11px; color: var(--muted);
+    margin-left: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>Análise Piloto — Registros de Ponto <span class="badge">Eng. Clínica</span></h1>
+  <div class="subtitle">Período: 2025-11-01 a 2026-04-30 · 182 dias · base sintética gerada com seed=42</div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Funcionários</div><div class="value">19</div></div>
+    <div class="kpi"><div class="label">Batidas</div><div class="value">5.537</div></div>
+    <div class="kpi"><div class="label">Ausências</div><div class="value">244</div></div>
+    <div class="kpi"><div class="label">Atrasos</div><div class="value" style="color:var(--warn)">246</div></div>
+    <div class="kpi"><div class="label">Dias férias</div><div class="value" style="color:var(--accent)">171</div></div>
+  </div>
+
+  <div class="grid">
+
+    <div class="card">
+      <h2>Batidas por turno</h2>
+      <div class="hint">Operacionais cobrem manhã/tarde/noite 24x7; administrativo só seg-sex.</div>
+      <canvas id="chartTurno"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Ausências por tipo</h2>
+      <div class="hint">Férias dominam pois cada bloco tem 30 dias corridos.</div>
+      <canvas id="chartAusencia"></canvas>
+    </div>
+
+    <div class="card wide">
+      <h2>Volume por dia da semana</h2>
+      <div class="hint">FDS com volume reduzido (~33% do dia útil) — equipe enxuta de plantão.</div>
+      <canvas id="chartDow"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Top 10 — funcionários com mais atrasos</h2>
+      <div class="hint">Atrasos sorteados aleatoriamente (~10% prob); distribuição aproximada uniforme.</div>
+      <canvas id="chartAtrasos"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Ausências por mês</h2>
+      <div class="hint">Distribuição estável — ~40 ausências/mês (faltas + atestados + 1 bloco férias).</div>
+      <canvas id="chartMes"></canvas>
+    </div>
+
+    <div class="card wide">
+      <h2>Horário de entrada por turno</h2>
+      <div class="hint">Distribuição das batidas de entrada em janelas de 15 min — picos no horário base de cada turno.</div>
+      <canvas id="chartEntrada"></canvas>
+    </div>
+
+    <div class="card wide">
+      <h2>Ruídos injetados (qualidade do dataset)</h2>
+      <div class="hint">Volume de cada tipo de "sujeira" sintética inserida pelo gerador.</div>
+      <div class="ruidos">
+        <div class="ruido"><div class="v" style="color:var(--warn)">246</div><div class="k">atrasos (5-15 min)</div></div>
+        <div class="ruido"><div class="v" style="color:var(--bad)">46</div><div class="k">interjornadas curtas (5-9h)</div></div>
+        <div class="ruido"><div class="v" style="color:var(--accent)">24</div><div class="k">plantões prolongados (8-13d)</div></div>
+        <div class="ruido"><div class="v" style="color:var(--muted)">15</div><div class="k">esquecimentos de batida</div></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    Gerado a partir de <code>registros_ponto_eng_clinica.csv</code> + <code>ausencias_eng_clinica.csv</code>.
+    Stack: Chart.js 4 (CDN) · página auto-contida.
+  </div>
+</div>
+
+<script>
+Chart.defaults.color = '#cbd5e1';
+Chart.defaults.borderColor = '#334155';
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+
+const palette = {
+  admin: '#38bdf8', manha: '#fbbf24', tarde: '#fb923c', noite: '#a78bfa',
+  good: '#34d399', warn: '#fbbf24', bad: '#f87171', accent: '#38bdf8',
+};
+
+// 1) Batidas por turno
+new Chart(document.getElementById('chartTurno'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Administrativo','Manhã','Tarde','Noite'],
+    datasets: [{
+      data: [931, 1650, 1542, 1414],
+      backgroundColor: [palette.admin, palette.manha, palette.tarde, palette.noite],
+      borderWidth: 0,
+    }]
+  },
+  options: { plugins: { legend: { position: 'bottom' } } }
+});
+
+// 2) Ausências
+new Chart(document.getElementById('chartAusencia'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Férias','Faltas','Atestados'],
+    datasets: [{
+      data: [171, 46, 27],
+      backgroundColor: [palette.accent, palette.bad, palette.warn],
+      borderWidth: 0,
+    }]
+  },
+  options: { plugins: { legend: { position: 'bottom' } } }
+});
+
+// 3) Day of week
+new Chart(document.getElementById('chartDow'), {
+  type: 'bar',
+  data: {
+    labels: ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'],
+    datasets: [{
+      label: 'Entradas',
+      data: [449, 448, 447, 449, 429, 150, 165],
+      backgroundColor: ctx => ctx.dataIndex >= 5 ? palette.warn : palette.admin,
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    plugins: { legend: { display: false } },
+    scales: { y: { beginAtZero: true } }
+  }
+});
+
+// 4) Top atrasos
+const topAtrasos = [
+  {nome:'Diego P.', n:18}, {nome:'Ana Vitória G.', n:18},
+  {nome:'Amanda B.', n:17}, {nome:'Otto R.', n:17},
+  {nome:'Emanuel N.', n:16}, {nome:'Davi Lucas G.', n:16},
+  {nome:'Leandro P.', n:15}, {nome:'Samuel C.', n:13},
+  {nome:'Vinicius S.', n:13}, {nome:'Mirella P.', n:13},
+];
+new Chart(document.getElementById('chartAtrasos'), {
+  type: 'bar',
+  data: {
+    labels: topAtrasos.map(x=>x.nome),
+    datasets: [{
+      label: 'Atrasos',
+      data: topAtrasos.map(x=>x.n),
+      backgroundColor: palette.warn,
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: { legend: { display: false } },
+    scales: { x: { beginAtZero: true } }
+  }
+});
+
+// 5) Mes ausencias
+new Chart(document.getElementById('chartMes'), {
+  type: 'line',
+  data: {
+    labels: ['Nov/25','Dez/25','Jan/26','Fev/26','Mar/26','Abr/26'],
+    datasets: [{
+      label: 'Ausências',
+      data: [38, 40, 35, 47, 46, 38],
+      borderColor: palette.accent,
+      backgroundColor: 'rgba(56,189,248,0.15)',
+      fill: true,
+      tension: 0.35,
+      pointRadius: 5,
+      pointBackgroundColor: palette.accent,
+    }]
+  },
+  options: {
+    plugins: { legend: { display: false } },
+    scales: { y: { beginAtZero: true } }
+  }
+});
+
+// 6) Histograma entrada por turno
+function minToLabel(m) {
+  const h = Math.floor(m/60).toString().padStart(2,'0');
+  const mm = (m%60).toString().padStart(2,'0');
+  return `${h}:${mm}`;
+}
+const hist = {
+  administrativo: [[465,79],[480,153],[495,1]],
+  manha: [[345,300],[360,520],[375,7]],
+  tarde: [[825,285],[840,477],[855,9]],
+  noite: [[1305,276],[1320,424],[1335,6]],
+};
+// unifica eixo X
+const allBins = [...new Set(Object.values(hist).flat().map(([m])=>m))].sort((a,b)=>a-b);
+const datasets = [
+  {turno:'administrativo', cor:palette.admin, label:'Administrativo'},
+  {turno:'manha', cor:palette.manha, label:'Manhã'},
+  {turno:'tarde', cor:palette.tarde, label:'Tarde'},
+  {turno:'noite', cor:palette.noite, label:'Noite'},
+].map(({turno,cor,label}) => ({
+  label,
+  data: allBins.map(b => {
+    const found = hist[turno].find(([m])=>m===b);
+    return found ? found[1] : 0;
+  }),
+  backgroundColor: cor,
+  borderRadius: 3,
+}));
+new Chart(document.getElementById('chartEntrada'), {
+  type: 'bar',
+  data: { labels: allBins.map(minToLabel), datasets },
+  options: {
+    plugins: { legend: { position: 'bottom' } },
+    scales: { y: { beginAtZero: true }, x: { stacked: false } }
+  }
+});
+</script>
+</body>
+</html>

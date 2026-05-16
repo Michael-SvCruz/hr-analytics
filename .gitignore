@@ -15,6 +15,13 @@ data/generated/*.parquet
 data/generated/*.json
 !data/generated/.gitkeep
 
+# dbt + DuckDB (regeneráveis)
+analytics/**/target/
+analytics/**/dbt_packages/
+analytics/**/logs/
+analytics/*.duckdb
+analytics/*.duckdb.wal
+
 # IDE
 .vscode/
 .idea/

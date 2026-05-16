@@ -4,6 +4,46 @@
 
 ---
 
+## 2026-05-14 — Stack analítica: DuckDB + dbt
+
+- **Escolhida** DuckDB + dbt-duckdb como stack analítica (vs. Postgres+dbt, DuckDB puro, ou Polars).
+- *Motivo:* zero infra, dbt completo (refs/tests/lineage/docs), portável para Snowflake/Postgres no futuro, ideal para volume <1GB.
+- Estrutura nova em `analytics/hr_analytics/` (projeto dbt) + `analytics/hr.duckdb` (banco).
+- Padrão Medallion adotado: Bronze (sources em CSV via `external_location`) → Silver (staging views) → Gold (marts tables).
+- Detalhes em `docs/aprendizado/01-stack-duckdb-dbt.md` e `03-setup-passo-a-passo.md`.
+
+## 2026-05-14 — Camada Silver e Bronze documentadas + 72 tests
+
+- **Silver** implementada com 3 staging models: `stg_funcionarios`, `stg_ponto`, `stg_ausencias`. Tipagem correta, observação decomposta em flags (`tem_atraso`, `eh_plantao_extra`, `eh_interjornada_curta`, `atraso_minutos`).
+- **Bronze** enriquecida com documentação completa de colunas e tests (não só PKs como antes).
+- 72 tests rodando: not_null, unique, accepted_values, relationships — entre Bronze e Silver.
+- Renomeado `timestamp` (palavra reservada SQL) para `momento` no stg_ponto.
+
+## 2026-05-14 — csvkit instalado via pipx (não no venv do projeto)
+
+- **csvkit** adotado como utilitário CLI para inspeção visual de CSV (`csvlook`, `csvstat`, `csvcut`, `csvgrep`).
+- **Conflito descoberto:** csvkit 2.2.0 puxa `agate>=1.13`, mas dbt-core 1.11.9 exige `agate<1.10`. Instalar csvkit no venv quebraria as dependências do dbt (mesmo que aparentemente continuasse rodando).
+- **Decisão:** instalar csvkit via **pipx** (ambiente isolado, comando disponível globalmente).
+  - `brew install pipx` (Python global do linuxbrew, PEP 668 bloqueia pip direto)
+  - `pipx install csvkit` (cria venv próprio em `~/.local/share/pipx/venvs/csvkit/`)
+  - Comandos viram disponíveis em `~/.local/bin/csv*`
+- **Por que não no requirements.txt:** csvkit é CLI de uso interativo, não importado por nenhum script do projeto. Pipx é o padrão moderno pra CLIs Python.
+- **Lição:** sempre que houver conflito de dependência entre uma ferramenta CLI e uma biblioteca usada nos scripts, isolar a CLI com pipx em vez de forçar versões incompatíveis no venv.
+
+## 2026-05-14 — Armadilha de formatação de CSV (lição aprendida)
+
+- **Sintoma:** tests `relationships` no Bronze falharam com 100% de mismatches entre `registros_ponto.id_funcionario` e `funcionarios.id_funcionario`.
+- **Causa raiz:** os CSVs gerados haviam sido **reformatados por uma extensão do VSCode** (provavelmente Rainbow CSV ou Edit CSV). Características do formato corrompido:
+  - Delimitador virou `, ` (vírgula + espaço) em vez de `,`
+  - Colunas pretty-printed com whitespace de alinhamento
+  - Line endings CRLF
+- **Por que enganou no Silver:** os models Silver fazem `TRIM()` nas colunas string, então o whitespace sumia antes do JOIN. No Bronze, sem TRIM, o JOIN falhava.
+- **Fix imediato:** regenerar os 3 CSVs via `python scripts/gerar_*.py`. `csv.DictWriter` produz CSV limpo (sem padding, sem espaço após vírgula).
+- **Lição:** **nunca abrir CSVs gerados em editores com auto-format.** Se precisar inspecionar, usar `head`, `column -t -s,`, ou DuckDB direto.
+- **Mitigação futura:** considerar adicionar uma validação no início dos scripts geradores que rejeita CSVs com prefixo `, ` no header.
+
+---
+
 ## 2026-05-12 — Inicialização
 
 - **Repo independente** em `~/repos/hr-analytics`, fora do `agentspec`.
@@ -18,3 +58,129 @@
   1. **Contratações** — cadastro de funcionários.
   2. **Registros de ponto** — batidas diárias.
 - Bases adicionais e perguntas analíticas virão ao longo do projeto.
+
+---
+
+## 2026-05-13 — Piloto de registros de ponto (Engenharia Clínica)
+
+**Contexto:** segunda base prevista no escopo. Decidimos validar com piloto antes da base completa, espelhando a estratégia da base de funcionários.
+
+### Período
+
+- **2025-11-01 → 2026-04-30** (6 meses corridos, 182 dias). Termina em dia "fechado" para análise.
+
+### Modelo de jornada (piloto)
+
+- **Administrativo (topo + meio)**: 8h seg-sex com 4 batidas (08:00, 12:00, 13:00, 17:00).
+- **Operacional (base)**: turnos fixos manhã (06-14) / tarde (14-22) / noite (22-06), cobertura 24x7 com 2 batidas.
+- **FDS** com escala reduzida (~50% trabalha).
+- **Distribuição round-robin** de turnos.
+
+### Ruídos injetados
+
+| Tipo | Probabilidade | Como aparece |
+|---|---|---|
+| Atraso (5-15 min) | ~10% | Observação na batida de entrada |
+| Falta sem aviso | ~2% | Linha em `ausencias.csv` |
+| Atestado | ~1% | Linha em `ausencias.csv` |
+| Férias (30d em bloco) | 1 funcionário/mês | Linhas em `ausencias.csv` |
+| Esquecimento de batida | ~0.5% | Batida omitida |
+| Plantão prolongado (8-13 dias seguidos) | ~3% | Observação `plantao_extra` + extensão de streak |
+| Interjornada curta (5-9h) | ~2% | Observação `interjornada_curta` + troca de turno |
+
+### Regra de descanso semanal
+
+- Após **6 dias seguidos** trabalhados, força folga obrigatória — exceto ruído raro de plantão prolongado (8-13 dias).
+- *Motivo:* sem essa regra, streaks viraram 15-27 dias (impossível na CLT). Com a regra, max=11, média=6.4.
+
+### Estrutura de saída
+
+- **Duas tabelas** por piloto: `registros_ponto_eng_clinica.csv` (batidas) + `ausencias_eng_clinica.csv` (falta/atestado/férias).
+- *Motivo:* normalização — ausência não tem batida, então separar evita coluna nullable e facilita análise.
+
+### Decisão de formato (CSV vs JSON vs Parquet)
+
+- **Mantemos CSV** pra todo o piloto e base sintética.
+- *Motivos:* dados planos sem aninhamento, volume pequeno (<25MB total), git-diffable, LLM-friendly, leitura direta em DuckDB/Polars/Pandas.
+- **Parquet fica pra depois** — quando definirmos stack analítica ou volume crescer.
+- **JSON não faz sentido aqui** — só inflaria sem benefício.
+
+### Análise visual
+
+- Criado dashboard HTML auto-contido em [`docs/analises/registros_ponto_piloto.html`](analises/registros_ponto_piloto.html).
+- **Stack:** Chart.js 4 via CDN, dark theme, dados embutidos (hard-coded para piloto).
+- *Decisão:* deixar estático mesmo — evolução pra geração dinâmica fica pra quando for base completa em produção.
+
+---
+
+## 2026-05-13 — Ajuste de quantidades em Tecnico_Apoio
+
+Antes de gerar a base completa de ponto, decidimos ajustar a composição de Tecnico_Apoio pra refletir melhor a realidade hospitalar:
+
+| Cargo | Antes | Alvo | Veio |
+|---|---:|---:|---:|
+| Técnico de Enfermagem | 66 | 95 | 99 |
+| Técnico de Laboratório | 21 | 15 | 15 |
+| Técnico de Farmácia | 12 | (mantém) | 12 |
+| Auxiliar de Farmácia | 7 | (mantém) | 11 |
+
+**Implementação:** ajustamos pesos em `gerar_funcionarios.py` (peso Téc Enf 75→120, peso Téc Lab 20→19) e aumentamos `k` de 573 → 617 em `random.choices` para acomodar o crescimento.
+
+**Aceitamos variação estocástica de ±5 funcionários** — não vale refatorar pra alocação determinística nesta fase.
+
+**Impacto:** base completa agora tem **644 funcionários** (era 600), com 507 ativos (era 454).
+
+---
+
+## 2026-05-13 — Ritmos de jornada por departamento (base completa)
+
+Definimos um **ritmo** para cada departamento, com override por cargo onde fizer sentido. Implementado em `scripts/gerar_registros_ponto.py`.
+
+### Ritmos disponíveis
+
+| Ritmo | Descrição | Turnos | Quem |
+|---|---|---|---|
+| `admin_8h` | 8h seg-sex, 4 batidas | administrativo | Administrativo, Faturamento, TI + **todo topo/meio** |
+| `diurno_2t` | 2 turnos diurnos seg-dom | manhã (06-14), tarde (14-22) | Hotelaria |
+| `rev_24x7` | 3 turnos cobrindo 24x7 | manhã / tarde / noite (22-06) | Suprimentos, Manutenção, Assistencial, Eng. Clínica, Tec_Apoio (exceto Téc Enf) |
+| `rev_12x36` | Escala CLT clássica hospitalar | diurno (07-19), noturno (19-07) — 1 dia on / 1 off | Enfermagem + **Téc de Enfermagem** (override) |
+
+### Regras transversais
+
+- **Topo + meio** (gestão) sempre `admin_8h`, independente do departamento.
+- **Tecnico_Apoio**: gestão herdada de **Enfermagem** (`dept_chefia="Enfermagem"`). Téc de Enfermagem (62% do depto) segue ritmo da Enfermagem (12x36); demais cargos (Lab, Farm, Aux Farm) ficam em 24x7.
+- **Noite menor em 24x7**: distribuição manhã:tarde:noite = 2:2:1 (noturno = 50% dos outros).
+- **Noturno menor em 12x36**: distribuição diurno:noturno = 2:1 (mesma lógica: noturno = 50% do diurno).
+- **TI**: sem on-call no FDS no piloto inicial. Reconsiderar se aparecer demanda analítica.
+
+### Decisão estrutural — 12x36
+
+- Modelado como **escala 1 dia on / 1 dia off** com dois grupos (A e B) alternando por paridade da data ordinal.
+- *Por quê:* aproximação simples e determinística do padrão real (~15 dias/mês trabalhados).
+- *Trade-off conhecido:* 12x36 real tem ciclo mais complexo (folga 36h cruzando dias). A simplificação aceita perda de realismo no espaçamento exato entre jornadas pra ganhar legibilidade no código.
+
+### Férias na base completa
+
+- **5% dos ativos** entram em férias (bloco 30d) a cada mês.
+- Resultado: ~26% dos funcionários tiveram férias no período de 6 meses (coerente com rotação anual CLT — 30 dias/ano por funcionário).
+
+### Schema de saída (base completa)
+
+Adicionamos colunas `departamento`, `cargo` e `ritmo` em `registros_ponto.csv` (denormalização proposital pra facilitar análise sem joins).
+
+### Resultado da geração
+
+- **494 funcionários elegíveis** (ativos com admissão ≤ 2025-11-01).
+- **139.257 batidas** (23 MB) + **5.193 ausências** (536 KB).
+- Validações OK: nenhuma FK órfã, nenhum conflito batida+ausência no mesmo dia.
+
+---
+
+## Convenções acumuladas até aqui
+
+- **Sintéticos planos**: CSV continua sendo o formato padrão até stack analítica ser definida.
+- **Schema de saída denormalizado** quando facilita análise (não somos rigorosos com 3NF nos sintéticos).
+- **Seed = 42** em todo gerador, sempre no topo do arquivo, `random.seed()` + `Faker.seed()`.
+- **Validações via assert** ao final de cada script (FK, conflitos, contagens esperadas).
+- **Variação estocástica de ±5%** aceita em alvos de contagem; refatorar pra alocação determinística só se virar bloqueio.
+- **Helpers duplicados entre scripts** quando aumentam independência — decisão consciente.
