@@ -4,6 +4,24 @@
 
 ---
 
+## 2026-05-27 — Experimento prático de SCD2 documentado
+
+- Lab guiado em [`docs/aprendizado/07-snapshot-scd2-experimento.md`](aprendizado/07-snapshot-scd2-experimento.md): força promoção da Agatha Machado (2976.06 → 4500.00) no CSV e rastreia o ciclo `snapshot → dim → fato`.
+- Conceito separado em [`06-snapshot-scd2-conceito.md`](aprendizado/06-snapshot-scd2-conceito.md) (problema, mecanismo, estratégias check vs timestamp, limitações).
+- *Motivo:* o usuário pediu material reproduzível pra solidificar SCD2 — primeiro contato dele com dbt. Conceito + experimento separados pra que cada documento seja autocontido (~10-15 min cada).
+
+## 2026-05-27 — Camada Gold: star schema + SCD2 via snapshot
+
+- **3 dimensões** (`dim_data`, `dim_departamento`, `dim_funcionario`) + **3 fatos** (`fct_ponto`, `fct_ausencia`, `fct_jornada_diaria`) materializados em `main_gold`.
+- **SCD Type 2** em `dim_funcionario` via `snapshots/snap_funcionarios.sql` com estratégia `check` (sem `updated_at` na fonte).
+- **Surrogate keys** via `dbt_utils.generate_surrogate_key` — SK de funcionário = hash(`id_funcionario`, `dbt_valid_from`); SK de departamento = hash(nome).
+- **Bootstrap da janela temporal**: para a 1ª versão de cada funcionário, `scd_valid_from` é reescrito como `data_admissao` — assim eventos históricos (ponto/ausência) anteriores ao primeiro snapshot ainda casam no join temporal.
+- **Join temporal** fato ↔ dim SCD2: `evento_data BETWEEN scd_valid_from AND COALESCE(scd_valid_to, '9999-12-31')`. Validado: 0 NULLs em 144k linhas de fato.
+- **`data_key INT YYYYMMDD`** como FK natural para `dim_data` (legível, ordenável, evita joins desnecessários).
+- **fct_jornada_diaria** consolida ponto + ausência em 1 linha por funcionário/dia; grão travado por `dbt_utils.unique_combination_of_columns(sk_funcionario, data)`.
+- **`dbt build` total: 124 tests** (era 72 pré-Gold), todos passando.
+- Detalhes didáticos em [`docs/aprendizado/05-camada-gold-dimensional.md`](aprendizado/05-camada-gold-dimensional.md).
+
 ## 2026-05-14 — Stack analítica: DuckDB + dbt
 
 - **Escolhida** DuckDB + dbt-duckdb como stack analítica (vs. Postgres+dbt, DuckDB puro, ou Polars).

@@ -17,10 +17,12 @@
 | [02](02-arquitetura-medallion.md) | Arquitetura Medallion: Bronze, Silver, Gold | ✅ |
 | [03](03-setup-passo-a-passo.md) | Setup passo-a-passo do projeto dbt | ✅ |
 | [04](04-camada-silver-staging.md) | Camada Silver: staging models + tests | ✅ |
-| 05 | Camada Gold: modelos dimensionais (dim/fct) | ⏳ próximo |
-| 06 | Modelagem dimensional: dim e fct (camada Gold) | ⏳ |
-| 07 | Tests no dbt: schema tests e custom tests | ⏳ |
-| 08 | Lineage, docs e materialização | ⏳ |
+| [05](05-camada-gold-dimensional.md) | Camada Gold: star schema + SCD2 via snapshot | ✅ |
+| [06](06-snapshot-scd2-conceito.md) | Snapshot e SCD2 no dbt: conceito | ✅ |
+| [07](07-snapshot-scd2-experimento.md) | Experimento: SCD2 em ação (lab guiado) | ✅ |
+| 08 | Análises sobre a Gold: dashboards e semantic layer | ⏳ próximo |
+| 09 | Tests no dbt: schema tests e custom tests | ⏳ |
+| 10 | Lineage, docs e materialização | ⏳ |
 
 ## Glossário rápido (a expandir)
 

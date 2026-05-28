@@ -13,6 +13,7 @@
 hr_analytics/
 ├── dbt_project.yml          # config do projeto (materialização por camada)
 ├── profiles.yml             # conexão (local, versionada no repo)
+├── packages.yml             # dependências (dbt_utils)
 ├── models/
 │   ├── staging/             # Silver: views (limpeza, tipagem, parsing)
 │   │   ├── sources.yml      # Bronze: declaração dos CSVs como sources
@@ -20,11 +21,19 @@ hr_analytics/
 │   │   ├── stg_funcionarios.sql
 │   │   ├── stg_ponto.sql
 │   │   └── stg_ausencias.sql
-│   └── marts/core/          # Gold: tables (dim_/fct_) — em construção
+│   └── marts/core/          # Gold: tables (3 dims + 3 fatos)
+│       ├── dim_data.sql               # calendário 2020-2027
+│       ├── dim_departamento.sql       # 10 deptos + grupo
+│       ├── dim_funcionario.sql        # SCD2 (lê do snapshot)
+│       ├── fct_ponto.sql              # 1 linha por batida
+│       ├── fct_ausencia.sql           # 1 linha por dia ausente
+│       ├── fct_jornada_diaria.sql     # 1 linha por funcionário/dia
+│       └── schema.yml                 # docs + tests dos marts
+├── snapshots/
+│   └── snap_funcionarios.sql # SCD type 2 (strategy=check)
 ├── analyses/                # SQL exploratório (não compilado)
 ├── macros/                  # macros Jinja reutilizáveis
 ├── seeds/                   # CSVs versionados (não usado aqui)
-├── snapshots/               # SCD type 2 (futuro)
 └── tests/                   # custom data tests (futuro)
 ```
 
@@ -112,15 +121,25 @@ dbt clean --profiles-dir .   # remove target/ e dbt_packages/
 | Bronze | `sources.yml` (não persistido) | external (CSV lido on-the-fly) | — |
 | Silver | `models/staging/` | view | `main_silver` |
 | Gold | `models/marts/core/` | table | `main_gold` |
+| SCD2 | `snapshots/` | table incremental (dbt) | `snapshots` |
 
-## Tests aplicados (Silver)
+## Snapshot
 
-Atualmente **30 tests** rodando, todos passando:
+`snap_funcionarios` versiona o cadastro de funcionários quando mudam: cargo, nível, departamento, salário, situação ou data de desligamento. Estratégia `check` (sem `updated_at` na fonte).
 
-- `not_null` — PKs e campos obrigatórios
-- `unique` — PKs
-- `accepted_values` — enums (departamento, nível, situação, ritmo, tipo_batida, turno, tipo_ausência)
-- `relationships` — integridade referencial (FKs apontando para `stg_funcionarios`)
+```bash
+dbt snapshot --profiles-dir .   # captura mudanças desde a última execução
+```
+
+Detalhes conceituais: [../../docs/aprendizado/06-snapshot-scd2-conceito.md](../../docs/aprendizado/06-snapshot-scd2-conceito.md). Lab reproduzível: [07-snapshot-scd2-experimento.md](../../docs/aprendizado/07-snapshot-scd2-experimento.md).
+
+## Tests aplicados
+
+Atualmente **124 tests** rodando, todos passando:
+
+- **Bronze (sources)** — 42 tests: not_null/unique nas PKs, relationships entre fontes, accepted_values em enums estáveis
+- **Silver (staging)** — 30 tests: not_null, unique, accepted_values (departamento/nível/situação/ritmo/tipo_batida/turno/tipo_ausência), relationships
+- **Gold (marts)** — 42 tests: surrogate keys com not_null+unique, relationships fato → dim, accepted_values (grupo_departamento, status_dia), accepted_range (mês 1-12, horas 0-24), unique_combination_of_columns para garantir grão do agregado
 
 ## Documentação relacionada
 

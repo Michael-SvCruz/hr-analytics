@@ -8,7 +8,7 @@ Este é um projeto de **aprendizado** do usuário Michael em Data Engineering, u
 
 ## Objetivo
 
-Construir, do zero, um pipeline de análise de RH usando dados sintéticos. Atualmente na **Fase 1** (dados gerados + stack analítica configurada com Bronze e Silver).
+Construir, do zero, um pipeline de análise de RH usando dados sintéticos. Atualmente na **Fase 2 completa** (Gold dimensional com SCD2 em produção). Próximo: análises/dashboards sobre a Gold.
 
 ## Stack
 
@@ -46,6 +46,9 @@ hr-analytics/
 │   └── hr_analytics/                         # projeto dbt
 │       ├── dbt_project.yml                   # Medallion: staging→silver/views, marts→gold/tables
 │       ├── profiles.yml                      # conexão local (versionada)
+│       ├── packages.yml                      # dbt_utils
+│       ├── snapshots/
+│       │   └── snap_funcionarios.sql         # SCD Type 2 do cadastro
 │       └── models/
 │           ├── staging/                      # Silver (3 views) + Bronze sources
 │           │   ├── sources.yml               # 3 sources com colunas completas + 42 tests
@@ -53,7 +56,14 @@ hr-analytics/
 │           │   ├── stg_funcionarios.sql
 │           │   ├── stg_ponto.sql
 │           │   └── stg_ausencias.sql
-│           └── marts/core/                   # Gold (vazio — próximo passo)
+│           └── marts/core/                   # Gold (3 dims + 3 fatos)
+│               ├── dim_data.sql              # calendário 2020-2027
+│               ├── dim_departamento.sql      # 10 deptos + grupo
+│               ├── dim_funcionario.sql       # SCD2 (lê do snapshot)
+│               ├── fct_ponto.sql             # 1 linha por batida
+│               ├── fct_ausencia.sql          # 1 linha por dia ausente
+│               ├── fct_jornada_diaria.sql    # 1 linha por funcionário/dia
+│               └── schema.yml                # docs + 42 tests dos marts
 ├── notebooks/                                # exploração futura
 ├── docs/
 │   ├── decisions.md                          # log cronológico
@@ -65,32 +75,36 @@ hr-analytics/
 │       ├── 01-stack-duckdb-dbt.md
 │       ├── 02-arquitetura-medallion.md
 │       ├── 03-setup-passo-a-passo.md
-│       └── 04-camada-silver-staging.md
+│       ├── 04-camada-silver-staging.md
+│       ├── 05-camada-gold-dimensional.md
+│       ├── 06-snapshot-scd2-conceito.md
+│       └── 07-snapshot-scd2-experimento.md
 ├── .vscode/
 │   └── settings.json                         # protege CSVs de auto-format
 ├── requirements.txt                          # deps Python pinadas
 └── CLAUDE.md
 ```
 
-## Estado atual (2026-05-14)
+## Estado atual (2026-05-27)
 
 ✅ **Fase 0 — Geração de dados**: completa
 ✅ **Fase 1 — Stack + Bronze/Silver**: completa
+✅ **Fase 2 — Camada Gold (modelagem dimensional)**: completa
 - 644 funcionários, 139k batidas, 5.2k ausências
-- 3 sources Bronze documentadas (42 tests)
-- 3 staging Silver com tipagem correta e parsing de observação (30 tests)
-- **72 tests passando** no `dbt build`
+- 3 sources Bronze (42 tests) + 3 staging Silver (30 tests)
+- 3 dims + 3 fatos em star schema (42 tests)
+- Snapshot SCD Type 2 em `snap_funcionarios` (strategy=check)
+- Surrogate keys via `dbt_utils.generate_surrogate_key`
+- Join temporal fato ↔ dim validado (0 NULLs em 144k linhas)
+- **124 tests passando** no `dbt build`
 - Dashboards HTML de análise (piloto e completo)
-- Docs didáticos (01-04 + README)
+- Docs didáticos (01-07 + README) — inclui deep-dive de snapshot/SCD2 com lab reproduzível
 - Proteção anti-corrupção de CSV (VSCode settings + validação no script gerador)
 
-⏳ **Próximo: Fase 2 — Camada Gold (modelagem dimensional)**
-- `dim_funcionario` (com SCD type 2 quando começar a versionar)
-- `dim_tempo` (calendário)
-- `dim_departamento`
-- `fct_ponto` (uma linha por batida)
-- `fct_ausencia` (uma linha por dia de ausência)
-- `fct_jornada_diaria` (agregado: 1 linha por funcionário/dia com horas trabalhadas, atraso, ausência)
+⏳ **Próximo: Fase 3 — análises e dashboards sobre a Gold**
+- Dashboard de absenteísmo por depto usando `fct_jornada_diaria`
+- Visão de jornada (horas + atraso + ausência) com Chart.js
+- Possível: semantic layer (dbt Semantic Layer / Cube) pra padronizar métricas
 
 ## Características da base de funcionários
 
@@ -130,6 +144,8 @@ Log completo em [docs/decisions.md](docs/decisions.md). Principais marcos:
 - **2026-05-14** — Silver + Bronze documentadas (72 tests)
 - **2026-05-14** — csvkit via pipx (conflito agate com dbt)
 - **2026-05-14** — Armadilha CSV (Rainbow CSV Align quebra tests)
+- **2026-05-27** — Gold dimensional: 3 dims + 3 fatos, SCD2 via snapshot, 124 tests
+- **2026-05-27** — Experimento prático SCD2 documentado (lab guiado em `docs/aprendizado/07-*`)
 
 ## Comandos essenciais
 

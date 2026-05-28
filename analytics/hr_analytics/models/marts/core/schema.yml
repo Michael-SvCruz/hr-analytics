@@ -1,0 +1,159 @@
+version: 2
+
+models:
+
+  # ----------------------------------------------------------------------------
+  # Dimensões
+  # ----------------------------------------------------------------------------
+  - name: dim_data
+    description: "Calendário (1 linha por dia, 2020-01-01 a 2027-12-31)."
+    columns:
+      - name: data_key
+        description: "Chave YYYYMMDD (INT). PK natural — usada como FK nos fatos."
+        data_tests:
+          - not_null
+          - unique
+      - name: data
+        data_tests:
+          - not_null
+          - unique
+      - name: ano
+        data_tests: [not_null]
+      - name: mes
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 1
+              max_value: 12
+
+  - name: dim_departamento
+    description: "10 departamentos do hospital, com grupo agregador."
+    columns:
+      - name: sk_departamento
+        description: "Surrogate key (hash do nome)."
+        data_tests:
+          - not_null
+          - unique
+      - name: nome_departamento
+        data_tests:
+          - not_null
+          - unique
+      - name: grupo_departamento
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['Assistencial', 'Administrativo', 'Infraestrutura', 'Outros']
+
+  - name: dim_funcionario
+    description: |
+      SCD Type 2 — uma linha por versão de funcionário.
+      Para a 1ª versão de cada id, scd_valid_from é reescrito para data_admissao,
+      garantindo cobertura temporal dos eventos históricos.
+    columns:
+      - name: sk_funcionario
+        description: "Surrogate key (hash de id_funcionario + dbt_valid_from)."
+        data_tests:
+          - not_null
+          - unique
+      - name: id_funcionario
+        description: "Business key — pode repetir entre versões."
+        data_tests: [not_null]
+      - name: scd_valid_from
+        data_tests: [not_null]
+      - name: eh_versao_atual
+        data_tests: [not_null]
+
+  # ----------------------------------------------------------------------------
+  # Fatos
+  # ----------------------------------------------------------------------------
+  - name: fct_ponto
+    description: "Fato transacional de batidas. Grão: 1 linha por batida."
+    columns:
+      - name: id_batida
+        data_tests:
+          - not_null
+          - unique
+      - name: sk_funcionario
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_funcionario')
+              field: sk_funcionario
+      - name: sk_departamento
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_departamento')
+              field: sk_departamento
+      - name: data_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_data')
+              field: data_key
+
+  - name: fct_ausencia
+    description: "Fato transacional de ausências. Grão: 1 linha por funcionário/dia ausente."
+    columns:
+      - name: id_ausencia
+        data_tests:
+          - not_null
+          - unique
+      - name: sk_funcionario
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_funcionario')
+              field: sk_funcionario
+      - name: sk_departamento
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_departamento')
+              field: sk_departamento
+      - name: data_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_data')
+              field: data_key
+      - name: tipo_ausencia
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['falta', 'atestado', 'ferias']
+
+  - name: fct_jornada_diaria
+    description: |
+      Fato agregado: 1 linha por funcionário/dia com evento (ponto ou ausência).
+      Métricas consolidadas de jornada — entrada/saída, atraso, ausência, status.
+    columns:
+      - name: sk_funcionario
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_funcionario')
+              field: sk_funcionario
+      - name: data_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_data')
+              field: data_key
+      - name: status_dia
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['trabalhado', 'ausente', 'parcial']
+      - name: horas_trabalhadas
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 24
+    # Garante o grão: 1 linha por (funcionario, data)
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - sk_funcionario
+            - data

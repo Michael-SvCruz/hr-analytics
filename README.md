@@ -45,9 +45,11 @@ hr-analytics/
 │   └── hr_analytics/       # projeto dbt
 │       ├── dbt_project.yml
 │       ├── profiles.yml    # conexão (local, versionada no repo)
+│       ├── packages.yml    # dbt_utils
+│       ├── snapshots/      # SCD Type 2 (snap_funcionarios)
 │       └── models/
 │           ├── staging/    # camada Silver (views) + sources (Bronze)
-│           └── marts/      # camada Gold (tables — dim/fct)
+│           └── marts/core/ # camada Gold (3 dims + 3 fatos)
 ├── notebooks/              # exploração futura
 ├── docs/
 │   ├── decisions.md        # log cronológico de decisões
@@ -99,23 +101,29 @@ dbt docs serve --profiles-dir .     # abrir docs em http://localhost:8080
 
 ## Status
 
-**Fase 1 — Stack analítica configurada.** Pronto pra começar a modelagem dimensional.
+**Fase 2 — Camada Gold dimensional concluída.** Pipeline Bronze → Silver → Gold operacional, com SCD Type 2 via snapshots. **124 tests passando** no `dbt build`.
 
 ### Já entregue
 
-- Base completa de funcionários: 644 funcionários, 10 departamentos, 3 níveis hierárquicos (507 ativos)
-- Base completa de registros de ponto: 139k batidas + 5.2k ausências em 6 meses (2025-11-01 → 2026-04-30)
-- 4 ritmos de jornada por departamento: `admin_8h`, `diurno_2t`, `rev_24x7`, `rev_12x36`
-- Pilotos independentes de funcionários e ponto (Eng. Clínica)
-- Dashboard HTML de análise piloto + análise da base completa
-- Stack DuckDB + dbt configurada com arquitetura Medallion (Bronze/Silver/Gold)
-- Sources (Bronze) declarados apontando para os CSVs via `external_location`
+- **Dados sintéticos** — 644 funcionários (10 depto, 3 níveis, 507 ativos), 139k batidas + 5.2k ausências (2025-11 → 2026-04)
+- **4 ritmos de jornada** por departamento: `admin_8h`, `diurno_2t`, `rev_24x7`, `rev_12x36`
+- **Pilotos independentes** de funcionários e ponto (Eng. Clínica)
+- **Camada Bronze** — 3 sources declarados via `external_location` (42 tests)
+- **Camada Silver** — 3 staging views com tipagem + parsing de observação (30 tests)
+- **Camada Gold** — star schema completo:
+  - `dim_data` (calendário 2020-2027), `dim_departamento` (10 + grupo), `dim_funcionario` (**SCD2**)
+  - `fct_ponto` (139k batidas), `fct_ausencia` (5.2k dias), `fct_jornada_diaria` (60k linhas funcionário/dia)
+  - Surrogate keys via `dbt_utils.generate_surrogate_key`
+  - Join temporal fato ↔ dim validado (0 NULLs em 144k linhas)
+- **Snapshot SCD Type 2** (`snap_funcionarios`) com strategy `check`
+- **Dashboards HTML** de análise piloto + base completa
+- **Docs didáticos 01–07** — conceitos da stack, Medallion, Silver, Gold, snapshot/SCD2 (conceito + experimento)
 
 ### Próximos passos
 
-1. Criar staging models (Silver) — tipagem correta, padronização, primeiros tests
-2. Criar marts dimensionais (Gold) — `dim_funcionario`, `dim_tempo`, `fct_ponto`, `fct_jornada_diaria`
-3. Métricas analíticas — absenteísmo, horas extras, atrasos por padrão temporal
+1. Análises e dashboards sobre a Gold — absenteísmo por departamento, horas extras, atrasos por padrão temporal
+2. Possível: semantic layer (dbt Semantic Layer ou Cube) pra padronizar métricas entre consumidores
+3. Tests customizados em dbt e mais cobertura de qualidade de dados
 4. Pytest para os geradores Python
 5. Conversão CSV → Parquet quando volume crescer
 
