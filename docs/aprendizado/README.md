@@ -20,9 +20,11 @@
 | [05](05-camada-gold-dimensional.md) | Camada Gold: star schema + SCD2 via snapshot | ✅ |
 | [06](06-snapshot-scd2-conceito.md) | Snapshot e SCD2 no dbt: conceito | ✅ |
 | [07](07-snapshot-scd2-experimento.md) | Experimento: SCD2 em ação (lab guiado) | ✅ |
-| 08 | Análises sobre a Gold: dashboards e semantic layer | ⏳ próximo |
-| 09 | Tests no dbt: schema tests e custom tests | ⏳ |
-| 10 | Lineage, docs e materialização | ⏳ |
+| [08](08-explorando-a-gold-eda.md) | Explorando a Gold: análise exploratória (EDA) antes dos dashboards | ✅ |
+| [09](09-dashboard-absenteismo.md) | Dashboard de absenteísmo: mart agregado + planejado vs não-planejado | ✅ |
+| [10](10-dashboard-interativo.md) | Dashboard interativo: filtros, calendário, ordenação, modal e gerador | ✅ |
+| 11 | Tests no dbt: schema tests e custom tests | ⏳ próximo |
+| 12 | Lineage, docs e materialização | ⏳ |
 
 ## Glossário rápido (a expandir)
 
@@ -33,3 +35,9 @@
 - **Star schema** — fato no centro, dimensões em volta
 - **SCD** — Slowly Changing Dimension (técnicas de versionar mudanças em dimensões)
 - **Materialização** — como o dbt persiste um model (view, table, incremental, ephemeral)
+- **EDA** — Exploratory Data Analysis: inspeção exploratória dos dados antes de modelar visualizações
+- **Absenteísmo planejado vs não-planejado** — férias/licenças (planejado) ≠ falta/atestado (não-planejado); o KPI de gestão é o segundo
+- **Interjornada** — descanso entre jornadas; CLT exige mínimo de 11h
+- **Grão (granularidade)** — nível de detalhe de uma tabela; um visual nunca é mais fino que o grão que o alimenta
+- **Página auto-contida** — HTML com dados + lógica embutidos, abre sem servidor
+- **Gerador de relatório** — script que lê a Gold e emite o artefato de apresentação, reprodutível quando os dados mudam

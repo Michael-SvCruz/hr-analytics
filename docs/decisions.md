@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-05-28 — Fase 3: análises e dashboards interativos sobre a Gold
+
+- **EDA antes de visualizar** ([`08-explorando-a-gold-eda.md`](aprendizado/08-explorando-a-gold-eda.md)): exploramos `fct_jornada_diaria` com `dbt show --inline` antes de construir qualquer dashboard. Insight central: **férias domina as ausências (67,5%)** e é planejada — separar do não-planejado (falta+atestado, ~2,8%/mês) muda o ranking por departamento.
+- **Camada `marts/analytics/`** criada pra separar marts de relatório dos dims/fatos `core`:
+  - `agg_absenteismo_mensal_depto` — grão mês × departamento (relatório grosso). [`09`](aprendizado/09-dashboard-absenteismo.md).
+  - `agg_absenteismo_diario` — grão dia × departamento × **cargo** (~7k linhas), fonte do dashboard interativo. [`10`](aprendizado/10-dashboard-interativo.md).
+  - *Motivo do mart diário:* o mensal não tinha granularidade de dia nem cargo. **Um visual nunca é mais fino que o grão do dado** — filtro por dia e quebra por cargo exigiram o grão fino; agrega-se pra cima no client-side.
+- **Decisão de ferramenta — HTML+JS, não Evidence.dev:** avaliamos e montamos o Evidence (BI nativo dbt+DuckDB), mas o visual padrão ficou aquém do tema escuro que já tínhamos e o controle de layout era trabalhoso. Optamos por **HTML + Chart.js gerado**, mantendo controle total do layout e zero dependências. Projeto Evidence (`reports/`) removido.
+- **Gerador** [`scripts/gerar_dashboards.py`](../scripts/gerar_dashboards.py): lê a Gold, embute os dados como JSON e emite 2 páginas auto-contidas em `docs/analises/` (`absenteismo_interativo.html`, `interjornada_curta.html`). Reprodutível quando a Gold muda.
+- **Interatividade (client-side):** filtro de departamento com **auto-switch depto→cargo** nos gráficos, filtro de calendário (dia/intervalo), busca, ordenação por cabeçalho, toggle de dimensão, botão reset, e **modal de detalhe** na interjornada (batidas do dia 1 e dia 2 + descanso). Padrão: função `render()` única lê todos os filtros do DOM.
+- **Interjornada — semântica confirmada:** a flag `eh_interjornada_curta` fica no **dia 2** (jornada que começa <11h após a anterior). Reconstruímos o período real pelos timestamps; descanso ~8h. **Caso de borda:** 1 dos 207 eventos tem entrada esquecida (ruído sintético) → descanso tratado como "indisponível", não inventado.
+- **Cor do gráfico de horas:** teal `#199eb3` (escolha do usuário).
+- **`dbt build` total: 135+ tests** (agg mensal +11, agg diário +7).
+
 ## 2026-05-27 — Experimento prático de SCD2 documentado
 
 - Lab guiado em [`docs/aprendizado/07-snapshot-scd2-experimento.md`](aprendizado/07-snapshot-scd2-experimento.md): força promoção da Agatha Machado (2976.06 → 4500.00) no CSV e rastreia o ciclo `snapshot → dim → fato`.

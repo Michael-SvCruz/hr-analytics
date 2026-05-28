@@ -1,0 +1,66 @@
+version: 2
+
+models:
+  - name: agg_absenteismo_mensal_depto
+    description: |
+      Mart agregado de absenteísmo. Grão: 1 linha por (mês, departamento).
+      Consumido pelo dashboard de absenteísmo. Separa absenteísmo planejado
+      (férias) do não-planejado (falta + atestado) — o KPI de gestão é o segundo.
+    columns:
+      - name: ano_mes
+        description: "Mês de referência no formato YYYY-MM."
+        data_tests: [not_null]
+      - name: sk_departamento
+        description: "FK para dim_departamento."
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_departamento')
+              field: sk_departamento
+      - name: nome_departamento
+        data_tests: [not_null]
+      - name: dias_total
+        data_tests: [not_null]
+      - name: taxa_absenteismo_total
+        description: "% de dias com qualquer ausência (inclui férias)."
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 100
+      - name: taxa_nao_planejado
+        description: "% de dias com falta ou atestado. KPI principal de absenteísmo."
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 100
+    # Garante o grão: 1 linha por (mês, departamento)
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - ano_mes
+            - sk_departamento
+
+  - name: agg_absenteismo_diario
+    description: |
+      Absenteísmo diário por departamento x cargo. Grão: 1 linha por (data, departamento, cargo).
+      Fonte do dashboard interativo (filtro por dia + quebra por cargo). horas_trab_sum é a soma
+      de horas dos dias trabalhados (média ponderada = horas_trab_sum / dias_trabalhados).
+    columns:
+      - name: data
+        data_tests: [not_null]
+      - name: nome_departamento
+        data_tests: [not_null]
+      - name: cargo
+        data_tests: [not_null]
+      - name: dias_total
+        data_tests: [not_null]
+      - name: dias_nao_planejado
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - data
+            - nome_departamento
+            - cargo

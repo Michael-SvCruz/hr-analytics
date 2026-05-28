@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Absenteísmo — Planejado vs Não-Planejado / Todos Departamentos</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --good: #34d399;
+    --warn: #fbbf24;
+    --bad:  #f87171;
+    --purple: #a78bfa;
+    --orange: #fb923c;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    line-height: 1.5;
+  }
+  .container { max-width: 1400px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 28px; font-weight: 700; }
+  h2.section { font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em;
+               color: var(--muted); margin: 32px 0 12px; padding-bottom: 8px;
+               border-bottom: 1px solid var(--border); }
+  .subtitle { color: var(--muted); margin-bottom: 16px; font-size: 14px; }
+  .kpis {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px;
+    margin-bottom: 8px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+  }
+  .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .kpi .value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+  .card .hint { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  .card.wide { grid-column: 1 / -1; }
+  canvas { max-height: 320px; }
+  canvas.tall { max-height: 380px; }
+  .ruidos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .ruido {
+    background: var(--panel-2); border-radius: 8px; padding: 14px; text-align: center;
+  }
+  .ruido .v { font-size: 22px; font-weight: 700; }
+  .ruido .k { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .footer { margin-top: 32px; color: var(--muted); font-size: 12px; text-align: center; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    background: var(--panel-2); font-size: 11px; color: var(--muted); margin-left: 8px;
+  }
+  .insight {
+    background: rgba(56,189,248,0.08); border-left: 3px solid var(--accent);
+    padding: 12px 14px; border-radius: 6px; margin-top: 12px;
+    font-size: 13px; color: var(--text);
+  }
+  .insight strong { color: var(--accent); }
+  .insight.warn { background: rgba(251,191,36,0.08); border-left-color: var(--warn); }
+  .insight.warn strong { color: var(--warn); }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>Absenteísmo <span class="badge">Planejado vs Não-Planejado</span></h1>
+  <div class="subtitle">Período: 2025-11 a 2026-04 · 6 meses · 10 departamentos · 60.333 dias de jornada · fonte: <code>agg_absenteismo_mensal_depto</code></div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Absent. não-planejado</div><div class="value" style="color:var(--warn)">2,80%</div></div>
+    <div class="kpi"><div class="label">Faltas</div><div class="value" style="color:var(--bad)">1.126</div></div>
+    <div class="kpi"><div class="label">Atestados</div><div class="value">563</div></div>
+    <div class="kpi"><div class="label">Dias de férias</div><div class="value" style="color:var(--accent)">3.504</div></div>
+    <div class="kpi"><div class="label">Interjornadas curtas</div><div class="value" style="color:var(--bad)">207</div></div>
+  </div>
+
+  <div class="insight">
+    <strong>Por que separar planejado de não-planejado?</strong> Férias é ausência prevista (67,5% de todas as ausências) — incluí-la no KPI infla a taxa e esconde o que a gestão precisa agir. O indicador de gestão é o <strong>não-planejado</strong> (falta + atestado): <strong>2,80%</strong> no período, dentro da faixa de mercado (1,5%–4%).
+  </div>
+
+  <h2 class="section">O ranking muda quando se remove férias</h2>
+  <div class="grid">
+    <div class="card wide">
+      <h3>Absenteísmo por departamento — total vs não-planejado</h3>
+      <div class="hint">Barras claras = taxa total (com férias). Barras escuras = só falta + atestado. A diferença é férias.</div>
+      <canvas id="cRanking" class="tall"></canvas>
+      <div class="insight warn">
+        <strong>Enfermagem some do topo.</strong> Pela taxa total ela lidera (11,8%), mas quase tudo é férias (9,0%) — seu não-planejado é só <strong>2,80%</strong>, meio da tabela. Quem realmente mais falta sem planejar é <strong>TI (3,23%)</strong>, apesar de ter um dos menores absenteísmos totais. Olhar só o total levaria a gestão a focar no departamento errado.
+      </div>
+    </div>
+  </div>
+
+  <h2 class="section">Tendência ao longo do tempo</h2>
+  <div class="grid">
+    <div class="card wide">
+      <h3>Taxa mensal — não-planejado vs férias</h3>
+      <div class="hint">% de dias-jornada do mês. Linhas separadas pra ver baseline e sazonalidade de cada um.</div>
+      <canvas id="cTendencia"></canvas>
+      <div class="insight">
+        <strong>Não-planejado estável (2,5%–3,1%)</strong> — sem picos, é um baseline saudável; qualquer salto futuro vira alerta. Férias oscila entre 5,3% e 6,2%, refletindo a rotação mensal de 30 dias/funcionário.
+      </div>
+    </div>
+  </div>
+
+  <h2 class="section">Composição e jornada</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Composição das ausências</h3>
+      <div class="hint">5.193 dias de ausência no total.</div>
+      <canvas id="cComposicao"></canvas>
+      <div class="insight">
+        <strong>Férias 67,5%</strong> · Falta 21,7% · Atestado 10,8%. Só os 32,5% não-planejados entram no KPI de gestão.
+      </div>
+    </div>
+    <div class="card">
+      <h3>Horas médias por dia trabalhado — por departamento</h3>
+      <div class="hint">Média só de dias efetivamente trabalhados (exclui ausências).</div>
+      <canvas id="cHoras"></canvas>
+      <div class="insight">
+        <strong>Enfermagem (13,1h) e Tecnico_Apoio (11,4h)</strong> puxam acima — plantões 12x36. Os demais ficam em ~8,5h (jornada admin com almoço descontado).
+      </div>
+    </div>
+  </div>
+
+  <h2 class="section">Saúde ocupacional e compliance</h2>
+  <div class="card">
+    <div class="ruidos">
+      <div class="ruido"><div class="v" style="color:var(--bad)">207</div><div class="k">interjornadas curtas (&lt;11h de descanso)</div></div>
+      <div class="ruido"><div class="v" style="color:var(--warn)">167</div><div class="k">plantões prolongados</div></div>
+      <div class="ruido"><div class="v" style="color:var(--warn)">5.505</div><div class="k">dias com atraso na entrada</div></div>
+      <div class="ruido"><div class="v" style="color:var(--muted)">~10 min</div><div class="k">atraso médio quando ocorre</div></div>
+    </div>
+    <div class="insight warn">
+      <strong>Interjornada curta é risco trabalhista direto:</strong> a CLT exige 11h de descanso entre jornadas. 207 ocorrências concentradas em turnos 12x36/24x7 merecem um painel de acompanhamento próprio — é o ângulo de compliance da base.
+    </div>
+  </div>
+
+  <div class="footer">
+    Gerado a partir do mart <code>agg_absenteismo_mensal_depto</code> (Gold · camada analytics) — definição de métricas versionada e testada no dbt.<br>
+    Stack: Chart.js 4 (CDN) · página auto-contida · dados embutidos.
+  </div>
+</div>
+
+<script>
+Chart.defaults.color = '#cbd5e1';
+Chart.defaults.borderColor = '#334155';
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+
+const COR = {
+  total: 'rgba(56,189,248,0.35)', naoPlan: '#fbbf24',
+  ferias: '#38bdf8', falta: '#f87171', atestado: '#fb923c', purple: '#a78bfa'
+};
+
+// Ordenado por não-planejado desc (o KPI de gestão)
+const dept = [
+  { d:'TI',                 total:6.93, naoPlan:3.23, horas:8.58 },
+  { d:'Assistencial',       total:8.93, naoPlan:2.96, horas:8.74 },
+  { d:'Faturamento',        total:7.51, naoPlan:2.91, horas:8.62 },
+  { d:'Suprimentos',        total:6.80, naoPlan:2.88, horas:8.52 },
+  { d:'Enfermagem',         total:11.83, naoPlan:2.80, horas:13.08 },
+  { d:'Administrativo',     total:6.68, naoPlan:2.76, horas:8.55 },
+  { d:'Tecnico_Apoio',      total:9.13, naoPlan:2.75, horas:11.44 },
+  { d:'Hotelaria',          total:6.41, naoPlan:2.72, horas:8.50 },
+  { d:'Engenharia_Clinica', total:8.56, naoPlan:2.48, horas:8.70 },
+  { d:'Manutencao',         total:6.18, naoPlan:2.43, horas:8.48 },
+];
+
+new Chart(document.getElementById('cRanking'), {
+  type: 'bar',
+  data: {
+    labels: dept.map(x=>x.d),
+    datasets: [
+      { label:'Total (com férias)', data: dept.map(x=>x.total), backgroundColor: COR.total, borderColor: COR.ferias, borderWidth:1 },
+      { label:'Não-planejado (falta+atestado)', data: dept.map(x=>x.naoPlan), backgroundColor: COR.naoPlan },
+    ]
+  },
+  options: { responsive:true, scales:{ y:{ beginAtZero:true, title:{display:true,text:'% de dias-jornada'} } } }
+});
+
+const meses = ['2025-11','2025-12','2026-01','2026-02','2026-03','2026-04'];
+new Chart(document.getElementById('cTendencia'), {
+  type: 'line',
+  data: {
+    labels: meses,
+    datasets: [
+      { label:'Não-planejado', data:[2.76,2.50,2.66,2.98,2.86,3.07], borderColor: COR.naoPlan, backgroundColor:'rgba(251,191,36,0.1)', tension:.3, fill:true },
+      { label:'Férias', data:[5.32,6.01,6.23,5.60,6.16,5.47], borderColor: COR.ferias, backgroundColor:'rgba(56,189,248,0.1)', tension:.3, fill:true },
+    ]
+  },
+  options: { responsive:true, scales:{ y:{ beginAtZero:true, title:{display:true,text:'% de dias-jornada'} } } }
+});
+
+new Chart(document.getElementById('cComposicao'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Férias (planejado)','Falta','Atestado'],
+    datasets: [{ data:[3504,1126,563], backgroundColor:[COR.ferias, COR.falta, COR.atestado], borderColor:'#1e293b', borderWidth:2 }]
+  },
+  options: { responsive:true, plugins:{ legend:{ position:'bottom' } } }
+});
+
+const horasOrd = [...dept].sort((a,b)=>b.horas-a.horas);
+new Chart(document.getElementById('cHoras'), {
+  type: 'bar',
+  data: {
+    labels: horasOrd.map(x=>x.d),
+    datasets: [{ label:'Horas/dia trabalhado', data: horasOrd.map(x=>x.horas), backgroundColor: COR.purple }]
+  },
+  options: { indexAxis:'y', responsive:true, scales:{ x:{ beginAtZero:true, title:{display:true,text:'horas'} } } }
+});
+</script>
+</body>
+</html>

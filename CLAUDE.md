@@ -8,7 +8,7 @@ Este é um projeto de **aprendizado** do usuário Michael em Data Engineering, u
 
 ## Objetivo
 
-Construir, do zero, um pipeline de análise de RH usando dados sintéticos. Atualmente na **Fase 2 completa** (Gold dimensional com SCD2 em produção). Próximo: análises/dashboards sobre a Gold.
+Construir, do zero, um pipeline de análise de RH usando dados sintéticos. **Fase 3 em andamento**: análises e dashboards interativos sobre a Gold (marts de relatório + dashboards HTML gerados). Fases 0–2 completas (geração, Bronze/Silver, Gold dimensional com SCD2).
 
 ## Stack
 
@@ -56,55 +56,61 @@ hr-analytics/
 │           │   ├── stg_funcionarios.sql
 │           │   ├── stg_ponto.sql
 │           │   └── stg_ausencias.sql
-│           └── marts/core/                   # Gold (3 dims + 3 fatos)
-│               ├── dim_data.sql              # calendário 2020-2027
-│               ├── dim_departamento.sql      # 10 deptos + grupo
-│               ├── dim_funcionario.sql       # SCD2 (lê do snapshot)
-│               ├── fct_ponto.sql             # 1 linha por batida
-│               ├── fct_ausencia.sql          # 1 linha por dia ausente
-│               ├── fct_jornada_diaria.sql    # 1 linha por funcionário/dia
-│               └── schema.yml                # docs + 42 tests dos marts
+│           └── marts/
+│               ├── core/                     # Gold core (3 dims + 3 fatos)
+│               │   ├── dim_data.sql          # calendário 2020-2027
+│               │   ├── dim_departamento.sql  # 10 deptos + grupo
+│               │   ├── dim_funcionario.sql   # SCD2 (lê do snapshot)
+│               │   ├── fct_ponto.sql         # 1 linha por batida
+│               │   ├── fct_ausencia.sql      # 1 linha por dia ausente
+│               │   ├── fct_jornada_diaria.sql # 1 linha por funcionário/dia
+│               │   └── schema.yml            # docs + 42 tests dos marts
+│               └── analytics/                # Gold de relatório (marts agregados)
+│                   ├── agg_absenteismo_mensal_depto.sql  # grão mês × depto
+│                   ├── agg_absenteismo_diario.sql        # grão dia × depto × cargo
+│                   └── schema.yml            # docs + tests dos aggs
 ├── notebooks/                                # exploração futura
+├── scripts/
+│   └── gerar_dashboards.py                   # gera dashboards HTML interativos a partir da Gold
 ├── docs/
 │   ├── decisions.md                          # log cronológico
 │   ├── analises/                             # dashboards HTML
 │   │   ├── registros_ponto_piloto.html
-│   │   └── registros_ponto_completo.html
+│   │   ├── registros_ponto_completo.html
+│   │   ├── absenteismo_completo.html         # absenteísmo estático (v1)
+│   │   ├── absenteismo_interativo.html       # absenteísmo interativo (gerado)
+│   │   └── interjornada_curta.html           # compliance interativo (gerado)
 │   └── aprendizado/                          # documentação didática
 │       ├── README.md
-│       ├── 01-stack-duckdb-dbt.md
-│       ├── 02-arquitetura-medallion.md
-│       ├── 03-setup-passo-a-passo.md
-│       ├── 04-camada-silver-staging.md
-│       ├── 05-camada-gold-dimensional.md
-│       ├── 06-snapshot-scd2-conceito.md
-│       └── 07-snapshot-scd2-experimento.md
+│       ├── 01-stack-duckdb-dbt.md … 07-snapshot-scd2-experimento.md
+│       ├── 08-explorando-a-gold-eda.md
+│       ├── 09-dashboard-absenteismo.md
+│       └── 10-dashboard-interativo.md
 ├── .vscode/
 │   └── settings.json                         # protege CSVs de auto-format
 ├── requirements.txt                          # deps Python pinadas
 └── CLAUDE.md
 ```
 
-## Estado atual (2026-05-27)
+## Estado atual (2026-05-28)
 
 ✅ **Fase 0 — Geração de dados**: completa
 ✅ **Fase 1 — Stack + Bronze/Silver**: completa
 ✅ **Fase 2 — Camada Gold (modelagem dimensional)**: completa
 - 644 funcionários, 139k batidas, 5.2k ausências
 - 3 sources Bronze (42 tests) + 3 staging Silver (30 tests)
-- 3 dims + 3 fatos em star schema (42 tests)
-- Snapshot SCD Type 2 em `snap_funcionarios` (strategy=check)
-- Surrogate keys via `dbt_utils.generate_surrogate_key`
-- Join temporal fato ↔ dim validado (0 NULLs em 144k linhas)
-- **124 tests passando** no `dbt build`
-- Dashboards HTML de análise (piloto e completo)
-- Docs didáticos (01-07 + README) — inclui deep-dive de snapshot/SCD2 com lab reproduzível
-- Proteção anti-corrupção de CSV (VSCode settings + validação no script gerador)
+- 3 dims + 3 fatos em star schema; snapshot SCD2; surrogate keys; join temporal validado
 
-⏳ **Próximo: Fase 3 — análises e dashboards sobre a Gold**
-- Dashboard de absenteísmo por depto usando `fct_jornada_diaria`
-- Visão de jornada (horas + atraso + ausência) com Chart.js
-- Possível: semantic layer (dbt Semantic Layer / Cube) pra padronizar métricas
+🔄 **Fase 3 — Análises e dashboards interativos**: em andamento
+- **EDA** da Gold com `dbt show` antes de visualizar (doc 08)
+- **Camada `marts/analytics/`**: `agg_absenteismo_mensal_depto` (mês × depto) e `agg_absenteismo_diario` (dia × depto × cargo, ~7k linhas)
+- Distinção **planejado (férias) vs não-planejado (falta+atestado)** como KPI de gestão
+- **Dashboards HTML interativos** gerados por `scripts/gerar_dashboards.py`: `absenteismo_interativo.html` e `interjornada_curta.html` (filtros de depto/data, auto-switch depto→cargo, ordenação, modal de detalhe)
+- **Evidence.dev avaliado e descartado** — optamos por HTML+Chart.js gerado (controle de layout, zero deps)
+- **135+ tests passando** no `dbt build`
+- Docs didáticos 08–10 adicionados
+
+⏳ **Próximo**: tests avançados no dbt (doc 11), lineage/materialização (doc 12); possível semantic layer
 
 ## Características da base de funcionários
 
@@ -146,6 +152,7 @@ Log completo em [docs/decisions.md](docs/decisions.md). Principais marcos:
 - **2026-05-14** — Armadilha CSV (Rainbow CSV Align quebra tests)
 - **2026-05-27** — Gold dimensional: 3 dims + 3 fatos, SCD2 via snapshot, 124 tests
 - **2026-05-27** — Experimento prático SCD2 documentado (lab guiado em `docs/aprendizado/07-*`)
+- **2026-05-28** — Fase 3: camada `marts/analytics` (aggs mensal + diário), dashboards interativos HTML gerados, Evidence.dev descartado, modal de interjornada (docs 08–10)
 
 ## Comandos essenciais
 
@@ -168,6 +175,9 @@ dbt test --profiles-dir .                        # só tests
 dbt docs generate --profiles-dir .
 dbt docs serve --profiles-dir . --port 8081      # docs interativos
 dbt show --profiles-dir . --limit 5 --inline "SELECT * FROM {{ ref('stg_ponto') }}"
+
+# Dashboards interativos (regenera HTML a partir da Gold; precisa do dbt build antes)
+python scripts/gerar_dashboards.py
 
 # Inspeção CSV
 csvlook data/generated/funcionarios.csv --max-rows 5
