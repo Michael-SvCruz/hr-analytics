@@ -22,8 +22,14 @@ analytics/**/logs/
 analytics/*.duckdb
 analytics/*.duckdb.wal
 
+# Claude Code (config do projeto é versionada; só o pessoal é ignorado)
+.claude/settings.local.json
+.claude/**/*.local.md
+
 # IDE
-.vscode/
+.vscode/*
+# settings.json é versionado: proteção contra Rainbow CSV Align (ver CLAUDE.md)
+!.vscode/settings.json
 .idea/
 *.swp
 
