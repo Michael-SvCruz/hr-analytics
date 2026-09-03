@@ -86,6 +86,16 @@ hr-analytics/
 │       ├── 08-explorando-a-gold-eda.md
 │       ├── 09-dashboard-absenteismo.md
 │       └── 10-dashboard-interativo.md
+├── .claude/                                  # config do Claude Code (versionada)
+│   ├── settings.json                         # permissões do projeto (allow/ask/deny)
+│   ├── agents/                               # agentes locais (precedem o AgentSpec)
+│   │   ├── README.md                         # como sobrescrever agentes do plugin
+│   │   ├── workflow/                         # overrides dos agentes de fase SDD
+│   │   └── custom/                           # agentes só deste projeto
+│   └── sdd/                                  # artefatos do workflow SDD
+│       ├── features/                         # docs de fase em andamento
+│       ├── archive/                          # features encerradas
+│       └── reports/
 ├── .vscode/
 │   └── settings.json                         # protege CSVs de auto-format
 ├── requirements.txt                          # deps Python pinadas
@@ -192,6 +202,23 @@ csvcut -c nome,departamento data/generated/funcionarios.csv | csvlook
 3. **`dbt show --inline`** aplica LIMIT próprio — não usar LIMIT no SQL, usar `--limit N`.
 4. **Path relativo das sources** funciona quando rodado do diretório do dbt; queries Python diretas no `.duckdb` exigem `cd analytics/hr_analytics` antes.
 
+## Permissões do Claude Code
+
+Definidas em `.claude/settings.json` (versionado — vale para qualquer clone):
+
+| Lista | Conteúdo |
+|---|---|
+| `allow` | scripts geradores (nomes exatos), `dbt` (`build`/`test`/`show`/`run`/`docs generate`…), csvkit, git de leitura |
+| `ask` | `git commit`/`push`, `pip`/`pipx install`, `dbt run-operation`, `dbt docs serve` |
+| `deny` | `.env`, `data/generated/**`, `analytics/hr.duckdb`, `target/`, `dbt_packages/`, `rm -rf`, `push --force` |
+
+O `deny` em `data/generated/**` é a **armadilha nº 1 virada em regra**: impede
+edição direta dos CSVs (que quebraria os tests `relationships`). Leitura segue
+liberada, e regenerar via script também — quem escreve é o script, não o agente.
+
+Preferências pessoais vão em `.claude/settings.local.json`, que é ignorado pelo
+git e tem precedência sobre o do projeto.
+
 ## Convenções do projeto
 
 - **Pilotos são independentes**: cada um gera sua própria base
@@ -212,6 +239,9 @@ csvcut -c nome,departamento data/generated/funcionarios.csv | csvlook
 - `dbt-specialist` — boas práticas dbt (relevante para Gold)
 - `data-quality-analyst` — tests avançados, expectations
 - `sql-optimizer` — otimização de queries quando crescer
+
+Para customizar um deles sem forkar o plugin, copie para `.claude/agents/` —
+a versão local vence a do AgentSpec. Detalhes em `.claude/agents/README.md`.
 
 ## Cross-references
 
