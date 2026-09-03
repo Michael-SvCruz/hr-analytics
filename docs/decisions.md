@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-09-03 — Config do Claude Code versionada no repo
+
+- **`.claude/settings.json` criado e versionado** com as permissões do projeto: `allow` para os scripts geradores, `dbt` e csvkit; `ask` para `git commit`/`push`, `pip`/`pipx install` e `dbt run-operation`; `deny` para `.env`, `data/generated/**`, `hr.duckdb`, `target/` e `dbt_packages/`.
+- *Motivo do `deny` em `data/generated/**`:* transforma a **armadilha nº 1** (Rainbow CSV Align reformata o CSV e quebra os tests `relationships`) numa regra executável em vez de um aviso em prosa. Leitura segue liberada e regenerar via script também — quem escreve é o script, não o agente.
+- **A `.claude/` inteira é versionada, não ignorada.** Critério: se outra pessoa precisa daquilo pra trabalhar igual, entra no git. Só `settings.local.json` (preferências pessoais, precedência sobre o do projeto) fica no `.gitignore`.
+- `.gitkeep` em `agents/{custom,workflow}` e `sdd/{features,archive,reports}` — git não versiona diretório vazio, e essas pastas são justamente os pontos de extensão documentados no `agents/README.md`.
+- **`.vscode/` deixou de ser ignorado por inteiro** (`.vscode/*` + `!.vscode/settings.json`): esse arquivo é proteção do projeto contra o auto-format de CSV, não preferência de editor.
+
 ## 2026-05-28 — Fase 3: análises e dashboards interativos sobre a Gold
 
 - **EDA antes de visualizar** ([`08-explorando-a-gold-eda.md`](aprendizado/08-explorando-a-gold-eda.md)): exploramos `fct_jornada_diaria` com `dbt show --inline` antes de construir qualquer dashboard. Insight central: **férias domina as ausências (67,5%)** e é planejada — separar do não-planejado (falta+atestado, ~2,8%/mês) muda o ranking por departamento.
