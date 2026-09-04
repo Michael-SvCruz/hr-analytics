@@ -107,10 +107,13 @@ hr-analytics/
 - Distinção **planejado (férias) vs não-planejado (falta+atestado)** como KPI de gestão
 - **Dashboards HTML interativos** gerados por `scripts/gerar_dashboards.py`: `absenteismo_interativo.html` e `interjornada_curta.html` (filtros de depto/data, auto-switch depto→cargo, ordenação, modal de detalhe)
 - **Evidence.dev avaliado e descartado** — optamos por HTML+Chart.js gerado (controle de layout, zero deps)
-- **135+ tests passando** no `dbt build`
-- Docs didáticos 08–10 adicionados
+- **Camada semântica (MetricFlow)** em `models/semantic/`: 3 semantic models (`jornada_diaria`, `funcionario`, `departamento`) + 13 metrics (simple/ratio/derived). `dim_data` declarada como time spine. Consultável via `mf query` (`dbt-metricflow`, pinado no requirements). `mf validate-configs` 100% verde contra o banco. Doc 11.
+- **142 tests passando** no `dbt build`
+- Docs didáticos 08–11 adicionados
 
-⏳ **Próximo**: tests avançados no dbt (doc 11), lineage/materialização (doc 12); possível semantic layer
+⏳ **Próximo**: tests avançados no dbt (doc 12), lineage/materialização (doc 13)
+
+> **Nota sobre jornada/horas extras**: a base **não tem sinal de sobrecarga** — a jornada é bimodal por design (≈8h administrativos, ≈12h plantonistas, sem cauda de hora extra). Análise de "sobrecarga" só faz sentido se o gerador (Fase 0) introduzir variação real de jornada. `minutos_atraso` também é ruído uniforme (~1 min). Não forçar narrativa que o dado não sustenta.
 
 ## Características da base de funcionários
 

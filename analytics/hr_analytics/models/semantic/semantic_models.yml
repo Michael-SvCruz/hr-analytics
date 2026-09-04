@@ -1,0 +1,143 @@
+version: 2
+
+# Camada semântica (MetricFlow / dbt Semantic Layer).
+#
+# Semantic models NÃO materializam nada — descrevem a Gold em termos de
+# entities (chaves de join), dimensions (recortes) e measures (agregações base).
+# As métricas reutilizáveis ficam em metrics.yml e se apoiam nestas measures.
+#
+# Fato central: fct_jornada_diaria (1 linha por funcionário/dia). As dims
+# funcionario e departamento entram só pra permitir recorte por cargo, nível e
+# nome do departamento — o join é resolvido pelo MetricFlow via entities.
+
+semantic_models:
+
+  # --------------------------------------------------------------------------
+  # Fato: jornada diária — fonte de quase todas as métricas
+  # --------------------------------------------------------------------------
+  - name: jornada_diaria
+    description: >
+      Jornada consolidada por funcionário e dia (ponto + ausência). Grão:
+      1 linha por (funcionário, dia) com registro de ponto ou ausência.
+    model: ref('fct_jornada_diaria')
+    defaults:
+      agg_time_dimension: data
+
+    entities:
+      # Chave primária composta do grão (funcionário + dia), só pra satisfazer
+      # a exigência de uma primary entity — não é usada em joins.
+      - name: jornada
+        type: primary
+        expr: "sk_funcionario || '-' || data_key"
+      - name: funcionario
+        type: foreign
+        expr: sk_funcionario
+      - name: departamento
+        type: foreign
+        expr: sk_departamento
+
+    dimensions:
+      - name: data
+        type: time
+        type_params:
+          time_granularity: day
+      - name: status_dia
+        type: categorical
+      - name: tipo_ausencia
+        type: categorical
+      - name: teve_ausencia
+        type: categorical
+      - name: eh_interjornada_curta
+        type: categorical
+      - name: eh_plantao_extra
+        type: categorical
+
+    measures:
+      - name: dias_jornada
+        description: Total de dias-jornada (linhas do fato). Denominador das taxas.
+        agg: sum
+        expr: "1"
+      - name: dias_trabalhados
+        description: Dias efetivamente trabalhados (status 'trabalhado').
+        agg: sum
+        expr: "case when status_dia = 'trabalhado' then 1 else 0 end"
+      - name: dias_ausentes
+        description: Dias com qualquer ausência (inclui férias).
+        agg: sum
+        expr: "case when teve_ausencia then 1 else 0 end"
+      - name: dias_ferias
+        agg: sum
+        expr: "case when tipo_ausencia = 'ferias' then 1 else 0 end"
+      - name: dias_falta
+        agg: sum
+        expr: "case when tipo_ausencia = 'falta' then 1 else 0 end"
+      - name: dias_atestado
+        agg: sum
+        expr: "case when tipo_ausencia = 'atestado' then 1 else 0 end"
+      - name: dias_nao_planejado
+        description: Dias com falta ou atestado (absenteísmo não-planejado).
+        agg: sum
+        expr: "case when tipo_ausencia in ('falta', 'atestado') then 1 else 0 end"
+      - name: horas_trabalhadas_total
+        description: Soma de horas dos dias trabalhados (exclui ausências).
+        agg: sum
+        expr: "case when status_dia = 'trabalhado' then horas_trabalhadas else 0 end"
+      - name: dias_interjornada_curta
+        description: Dias com descanso < 11h em relação à jornada anterior (CLT art. 66).
+        agg: sum
+        expr: "case when eh_interjornada_curta then 1 else 0 end"
+      - name: dias_plantao_extra
+        agg: sum
+        expr: "case when eh_plantao_extra then 1 else 0 end"
+
+  # --------------------------------------------------------------------------
+  # Dimensão: funcionário (SCD2) — recorte por cargo/nível/situação + headcount
+  # --------------------------------------------------------------------------
+  - name: funcionario
+    description: Cadastro do funcionário (versão SCD2). Permite recorte e headcount.
+    model: ref('dim_funcionario')
+    defaults:
+      agg_time_dimension: data_admissao
+    entities:
+      - name: funcionario
+        type: primary
+        expr: sk_funcionario
+    dimensions:
+      - name: data_admissao
+        type: time
+        type_params:
+          time_granularity: day
+      - name: cargo
+        type: categorical
+      - name: nivel
+        type: categorical
+      - name: situacao
+        type: categorical
+      # Nome do departamento do funcionário. Não pode se chamar 'departamento'
+      # porque esse nome já é uma entity (chave de join) em outros modelos.
+      - name: departamento_func
+        type: categorical
+        expr: departamento
+      - name: eh_versao_atual
+        type: categorical
+    measures:
+      - name: funcionarios_distintos
+        description: Headcount — contagem de funcionários distintos (id natural).
+        agg: count_distinct
+        expr: id_funcionario
+
+  # --------------------------------------------------------------------------
+  # Dimensão: departamento — recorte por nome e grupo
+  # --------------------------------------------------------------------------
+  - name: departamento
+    description: Departamentos e seus grupos.
+    model: ref('dim_departamento')
+    entities:
+      - name: departamento
+        type: primary
+        expr: sk_departamento
+    dimensions:
+      - name: nome_departamento
+        type: categorical
+      - name: grupo_departamento
+        type: categorical

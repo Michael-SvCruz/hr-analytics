@@ -1,0 +1,115 @@
+version: 2
+
+# Métricas reutilizáveis sobre os semantic models.
+#
+# O valor da camada semântica: definir o KPI UMA vez (ex.: "absenteísmo
+# não-planejado") e consumir com o mesmo significado em qualquer recorte —
+# por departamento, cargo, mês — sem reescrever o cálculo em cada query/dashboard.
+#
+# Tipos usados:
+#   simple  — expõe uma measure direta
+#   ratio   — numerador / denominador (retorna fração; ex.: 0,07 = 7%)
+#   derived — expressão sobre outras métricas (ex.: ratio * 100 -> percentual)
+
+metrics:
+
+  # ---- Métricas simples (contagens e somas) --------------------------------
+  - name: dias_jornada
+    label: Dias-jornada
+    description: Total de dias-jornada no recorte.
+    type: simple
+    type_params:
+      measure: dias_jornada
+
+  - name: dias_trabalhados
+    label: Dias trabalhados
+    description: Dias efetivamente trabalhados.
+    type: simple
+    type_params:
+      measure: dias_trabalhados
+
+  - name: dias_ausentes
+    label: Dias ausentes
+    description: Dias com qualquer ausência (inclui férias).
+    type: simple
+    type_params:
+      measure: dias_ausentes
+
+  - name: dias_nao_planejado
+    label: Dias não-planejados
+    description: Dias com falta ou atestado (absenteísmo não-planejado).
+    type: simple
+    type_params:
+      measure: dias_nao_planejado
+
+  - name: dias_ferias
+    label: Dias de férias
+    description: Dias em férias (ausência planejada).
+    type: simple
+    type_params:
+      measure: dias_ferias
+
+  - name: horas_trabalhadas
+    label: Horas trabalhadas
+    description: Soma de horas trabalhadas no recorte.
+    type: simple
+    type_params:
+      measure: horas_trabalhadas_total
+
+  - name: eventos_interjornada_curta
+    label: Eventos de interjornada curta
+    description: Dias com interjornada curta (< 11h de descanso). Risco CLT art. 66.
+    type: simple
+    type_params:
+      measure: dias_interjornada_curta
+
+  - name: headcount
+    label: Headcount
+    description: Funcionários distintos no recorte (use filtro situacao='ativo' p/ ativos).
+    type: simple
+    type_params:
+      measure: funcionarios_distintos
+
+  # ---- Métricas de razão (taxas) -------------------------------------------
+  - name: taxa_absenteismo_nao_planejado
+    label: Taxa de absenteísmo não-planejado
+    description: Fração de dias-jornada com falta ou atestado. KPI principal de gestão.
+    type: ratio
+    type_params:
+      numerator: dias_nao_planejado
+      denominator: dias_jornada
+
+  - name: taxa_absenteismo_total
+    label: Taxa de absenteísmo total
+    description: Fração de dias-jornada com qualquer ausência (inclui férias).
+    type: ratio
+    type_params:
+      numerator: dias_ausentes
+      denominator: dias_jornada
+
+  - name: taxa_ferias
+    label: Taxa de férias
+    description: Fração de dias-jornada em férias (ausência planejada).
+    type: ratio
+    type_params:
+      numerator: dias_ferias
+      denominator: dias_jornada
+
+  - name: horas_medias_dia_trabalhado
+    label: Horas médias por dia trabalhado
+    description: Horas médias por dia efetivamente trabalhado (média ponderada).
+    type: ratio
+    type_params:
+      numerator: horas_trabalhadas
+      denominator: dias_trabalhados
+
+  # ---- Métrica derivada (percentual a partir da razão) ---------------------
+  - name: taxa_absenteismo_nao_planejado_pct
+    label: Absenteísmo não-planejado (%)
+    description: KPI de absenteísmo não-planejado em pontos percentuais (0–100).
+    type: derived
+    type_params:
+      expr: taxa * 100
+      metrics:
+        - name: taxa_absenteismo_nao_planejado
+          alias: taxa

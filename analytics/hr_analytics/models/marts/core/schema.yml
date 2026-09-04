@@ -7,6 +7,10 @@ models:
   # ----------------------------------------------------------------------------
   - name: dim_data
     description: "Calendário (1 linha por dia, 2020-01-01 a 2027-12-31)."
+    # Time spine da camada semântica: MetricFlow usa este calendário diário para
+    # ancorar métricas no tempo (agregação por dia/mês, métricas cumulativas).
+    time_spine:
+      standard_granularity_column: data
     columns:
       - name: data_key
         description: "Chave YYYYMMDD (INT). PK natural — usada como FK nos fatos."
@@ -14,6 +18,7 @@ models:
           - not_null
           - unique
       - name: data
+        granularity: day
         data_tests:
           - not_null
           - unique

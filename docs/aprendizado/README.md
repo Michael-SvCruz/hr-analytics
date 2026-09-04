@@ -23,8 +23,9 @@
 | [08](08-explorando-a-gold-eda.md) | Explorando a Gold: análise exploratória (EDA) antes dos dashboards | ✅ |
 | [09](09-dashboard-absenteismo.md) | Dashboard de absenteísmo: mart agregado + planejado vs não-planejado | ✅ |
 | [10](10-dashboard-interativo.md) | Dashboard interativo: filtros, calendário, ordenação, modal e gerador | ✅ |
-| 11 | Tests no dbt: schema tests e custom tests | ⏳ próximo |
-| 12 | Lineage, docs e materialização | ⏳ |
+| [11](11-camada-semantica-metricflow.md) | Camada semântica (MetricFlow): métricas reutilizáveis | ✅ |
+| 12 | Tests no dbt: schema tests e custom tests | ⏳ próximo |
+| 13 | Lineage, docs e materialização | ⏳ |
 
 ## Glossário rápido (a expandir)
 
@@ -41,3 +42,7 @@
 - **Grão (granularidade)** — nível de detalhe de uma tabela; um visual nunca é mais fino que o grão que o alimenta
 - **Página auto-contida** — HTML com dados + lógica embutidos, abre sem servidor
 - **Gerador de relatório** — script que lê a Gold e emite o artefato de apresentação, reprodutível quando os dados mudam
+- **Camada semântica** — definição centralizada de métricas (KPIs) reutilizáveis, desacoplada de qualquer query/dashboard
+- **MetricFlow** — motor de camada semântica do dbt; lê semantic models + metrics e gera o SQL da métrica no recorte pedido (CLI `mf`)
+- **Measure vs Metric** — measure é a agregação base (matéria-prima); metric é o KPI nomeado e reutilizável construído sobre measures
+- **Time spine** — tabela calendário com exatamente 1 linha por dia, exigida pelo MetricFlow para ancorar métricas no tempo

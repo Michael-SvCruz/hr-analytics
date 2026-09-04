@@ -216,3 +216,23 @@ Adicionamos colunas `departamento`, `cargo` e `ritmo` em `registros_ponto.csv` (
 - **Validações via assert** ao final de cada script (FK, conflitos, contagens esperadas).
 - **Variação estocástica de ±5%** aceita em alvos de contagem; refatorar pra alocação determinística só se virar bloqueio.
 - **Helpers duplicados entre scripts** quando aumentam independência — decisão consciente.
+
+---
+
+## 2026-06-18 — Camada semântica (MetricFlow)
+
+**Decisão:** introduzir a camada semântica do dbt (MetricFlow) sobre a Gold, em `models/semantic/`.
+
+- 3 semantic models: `jornada_diaria` (sobre `fct_jornada_diaria`), `funcionario`, `departamento`.
+- 13 metrics: `simple` (contagens/somas), `ratio` (taxas), `derived` (percentual do KPI).
+- `dim_data` declarada como **time spine** (`time_spine.standard_granularity_column: data`) — pré-requisito do MetricFlow para `metric_time`.
+- Ferramenta de consulta: `dbt-metricflow==0.13.0` (pinado em `requirements.txt`), CLI `mf`. Profile local → usar `DBT_PROFILES_DIR=.`.
+- `mf validate-configs` 100% verde contra o banco; `dbt build` segue 142 PASS.
+
+**Por quê:** a definição de "absenteísmo não-planejado" estava duplicada em 3 lugares (2 marts + JS do dashboard). A camada semântica centraliza o cálculo numa measure única — números consistentes em qualquer recorte. Convive com os marts `agg_*` (que seguem como fonte pré-agregada dos dashboards estáticos).
+
+**Validação cruzada:** KPI por depto via `mf query` põe TI no topo (3,23%), igual ao dashboard; `headcount` ativo = 507, igual à base.
+
+### Achado importante — jornada não tem sinal de sobrecarga
+
+Antes de escolher a camada semântica, avaliamos uma análise de "jornada/horas extras por depto". **Descartada:** a distribuição de `horas_trabalhadas` é **bimodal por design** (≈8h administrativos / ≈12h plantonistas), sem cauda de hora extra; `minutos_atraso` é ruído uniforme (~1 min). Não há sobrecarga a minerar sem antes enriquecer o **gerador** (Fase 0) com variação real de jornada. Princípio: não inventar narrativa que o dado sintético não sustenta.
